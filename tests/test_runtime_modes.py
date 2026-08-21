@@ -19,14 +19,14 @@ async def test_health_endpoints_in_local_full_mode(monkeypatch):
         resp_root = await client.get("/health")
         assert resp_root.status_code == 200
         data_root = resp_root.json()
-        assert data_root["status"] == "healthy"
+        assert data_root["status"] in ["healthy", "ok"]
         assert data_root["mode"] == "LOCAL_FULL"
 
         # API v1 health check
         resp_v1 = await client.get("/api/v1/health")
         assert resp_v1.status_code == 200
         data_v1 = resp_v1.json()
-        assert data_v1["status"] == "healthy"
+        assert data_v1["status"] in ["healthy", "ok"]
         assert data_v1["runtime_mode"] == "LOCAL_FULL"
 
 
@@ -40,14 +40,14 @@ async def test_health_endpoints_in_cloud_mode(monkeypatch):
         resp_root = await client.get("/health")
         assert resp_root.status_code == 200
         data_root = resp_root.json()
-        assert data_root["status"] == "healthy"
+        assert data_root["status"] in ["healthy", "ok"]
         assert data_root["mode"] == "CLOUD"
 
         # API v1 health check
         resp_v1 = await client.get("/api/v1/health")
         assert resp_v1.status_code == 200
         data_v1 = resp_v1.json()
-        assert data_v1["status"] == "healthy"
+        assert data_v1["status"] in ["healthy", "ok"]
         assert data_v1["runtime_mode"] == "CLOUD"
 
 

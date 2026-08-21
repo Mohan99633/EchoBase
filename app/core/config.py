@@ -90,12 +90,26 @@ class Settings(BaseSettings):
     DIVERSITY_MAX_PER_DOC: int = 2     # Max chunks to return from the same document
     LANGUAGE_BOOST_FACTOR: float = 1.35 # Score multiplier for chunks matching the detected query language
 
-    # Vector Database (Local Qdrant)
+    # Vector Database & Qdrant Cloud Configuration
     VECTOR_DB_URL: Optional[str] = "http://localhost:6333"
     VECTOR_DB_COLLECTION: str = "echobase_indic_chunks"
     USE_IN_MEMORY_VECTOR_STORE: bool = False
+    QDRANT_URL: Optional[str] = None
+    QDRANT_API_KEY: Optional[str] = None
+    QDRANT_COLLECTION: str = "echobase_cloud_chunks"
+    QDRANT_TIMEOUT: float = 5.0
 
-    # Local LLM Parameters (Official Qwen3-4B GGUF / Gemini / Mock)
+    # CORS Configuration for Production (e.g. Vercel frontend calling Render backend)
+    ALLOWED_ORIGINS: str = "http://localhost:3000,http://localhost:5173,http://localhost:8000,https://echobase.vercel.app"
+
+    def get_allowed_origins(self) -> list[str]:
+        """Parse comma-separated allowed origins for CORS middleware."""
+        if not self.ALLOWED_ORIGINS:
+            return ["*"]
+        origins = [o.strip() for o in self.ALLOWED_ORIGINS.split(",") if o.strip()]
+        return origins if origins else ["*"]
+
+    # LLM Parameters (Official Qwen3-4B GGUF / Gemini / Mock)
     LLM_PROVIDER: Literal["local_llama_cpp", "mock", "gemini"] = "mock"
     LLM_REPO_ID: str = "Qwen/Qwen3-4B-GGUF"
     LLM_FILENAME: str = "Qwen3-4B-Q4_K_M.gguf"
@@ -103,10 +117,17 @@ class Settings(BaseSettings):
     LLM_MAX_OUTPUT_TOKENS: int = 256
     LLM_GPU_LAYERS: int = -1  # -1 = offload all layers to GPU
     LLM_TEMPERATURE: float = 0.0
+    LLM_TIMEOUT: float = 8.0
     
-    # Gemini Configuration
+    # Gemini / Cloud LLM Configuration
     GEMINI_API_KEY: Optional[str] = None
-    GEMINI_MODEL: str = "gemini-3.1-pro"
+    LLM_API_KEY: Optional[str] = None  # Unified cloud LLM key alias
+    GEMINI_MODEL: str = "gemini-1.5-flash"
+    LLM_MODEL: str = "gemini-1.5-flash"
+
+    @property
+    def effective_llm_key(self) -> Optional[str]:
+        return self.LLM_API_KEY or self.GEMINI_API_KEY
 
     @property
     def LLM_MODEL_PATH(self) -> Path:
@@ -118,6 +139,7 @@ class Settings(BaseSettings):
     SARVAM_STT_MODEL: str = "saarika:v2.5"
     SARVAM_TTS_ENDPOINT: str = "https://api.sarvam.ai/text-to-speech"
     SARVAM_TRANSLATE_ENDPOINT: str = "https://api.sarvam.ai/translate"
+    SARVAM_TIMEOUT: float = 5.0
     VOICE_SAMPLE_RATE: int = 16000
 
     # Latency Budget & Targets (milliseconds)
@@ -134,10 +156,14 @@ class Settings(BaseSettings):
     CONFIDENCE_MEDIUM_THRESHOLD: float = 0.60
     CONFIDENCE_EXPANDED_TOP_K: int = 40
 
-    # Free / Open-Source SearXNG Web Search Fallback
+    # Free / Open-Source Web Search Fallback
     SEARCH_WEB_ENABLED: bool = True
-    SEARXNG_URL: str = "http://localhost:8080"
-    SEARXNG_TIMEOUT_SECONDS: float = 2.0
+    SEARCH_MODE: str = "auto"
+    SEARXNG_URL: Optional[str] = "http://localhost:8080"
+    SEARXNG_TIMEOUT_SECONDS: float = 0.5
+    SEARXNG_MAX_RESULTS: int = 10
+    SEARXNG_MAX_PAGES: int = 3
+    SEARXNG_USER_AGENT: str = "EchoBase-VoiceRAG/1.0 (Indic-Multilingual-Search)"
     SEARXNG_MAX_RESULTS: int = 10
     SEARXNG_MAX_PAGES: int = 3
     SEARXNG_USER_AGENT: str = "EchoBase-VoiceRAG/1.0 (Indic-Multilingual-Search)"

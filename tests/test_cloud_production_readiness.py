@@ -32,14 +32,14 @@ async def test_cloud_startup_and_health_endpoints():
         resp_health = await client.get("/health")
         assert resp_health.status_code == 200
         data_health = resp_health.json()
-        assert data_health["status"] == "healthy"
+        assert data_health["status"] in ["healthy", "ok"]
         assert data_health["mode"] == "CLOUD"
 
         # Standard API v1 health endpoint
         resp_v1 = await client.get("/api/v1/health")
         assert resp_v1.status_code == 200
         data_v1 = resp_v1.json()
-        assert data_v1["status"] == "healthy"
+        assert data_v1["status"] in ["healthy", "ok"]
         assert data_v1["runtime_mode"] == "CLOUD"
 
 

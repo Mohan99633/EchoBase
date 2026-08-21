@@ -61,6 +61,7 @@ models/
 data/processed/
 data/indices/
 data/raw/
+data/cloud/
 data/benchmarks/
 data/reports/
 data/manifests/

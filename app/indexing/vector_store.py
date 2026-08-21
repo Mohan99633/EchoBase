@@ -52,11 +52,22 @@ class QdrantVectorStore(BaseVectorStore):
         elif self.path:
             logger.info(f"Initializing local embedded Qdrant at path: {self.path}...")
             client = QdrantClient(path=self.path)
+        elif self.settings.QDRANT_URL or (self.url and not self.url.startswith("http://localhost")):
+            target_url = self.settings.QDRANT_URL or self.url
+            api_key = self.settings.QDRANT_API_KEY
+            timeout = self.settings.QDRANT_TIMEOUT
+            logger.info(f"Connecting to Qdrant Cloud at {target_url}...")
+            try:
+                client = QdrantClient(url=target_url, api_key=api_key, timeout=timeout)
+                # Quick validation probe
+                client.get_collections()
+            except Exception as e:
+                logger.warning(f"Could not connect to Qdrant Cloud at {target_url} ({e}). Falling back to in-memory store.")
+                client = QdrantClient(":memory:")
         else:
-            # Default to persistent local embedded index directory
+            # Default to persistent local embedded index directory for LOCAL_FULL
             local_path = str(self.settings.INDEX_DIR / "qdrant")
             if self.url and self.url.startswith("http://localhost") and not self.settings.DEBUG:
-                # Prioritize direct embedded local disk storage for zero-latency local execution
                 client = QdrantClient(path=local_path)
             elif self.url:
                 try:

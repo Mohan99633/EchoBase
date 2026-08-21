@@ -3,6 +3,10 @@
  * Voice-First Conversational Controller & Audio Engine
  */
 
+const API_BASE = (typeof window !== 'undefined' && window.ECHOBASE_API_BASE_URL)
+  ? window.ECHOBASE_API_BASE_URL.replace(/\/$/, '')
+  : '';
+
 const LANGUAGE_CONFIGS = {
   as: {
     name: 'অসমীয়া',
@@ -623,7 +627,7 @@ class EchoBaseApp {
     this.voiceStatusReadout.textContent = 'Transcribing speech...';
 
     try {
-      const response = await fetch('/api/v1/voice/transcribe', {
+      const response = await fetch(`${API_BASE}/api/v1/voice/transcribe`, {
         method: 'POST',
         body: formData,
       });
@@ -668,7 +672,7 @@ class EchoBaseApp {
     const loadingCard = this.appendLoadingCard('Thinking...');
 
     try {
-      const response = await fetch('/api/v1/rag/query', {
+      const response = await fetch(`${API_BASE}/api/v1/rag/query`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -1079,7 +1083,7 @@ class EchoBaseApp {
   async fetchAndRenderSidebarSessions() {
     if (!this.recentList) return;
     try {
-      const res = await fetch('/api/v1/sessions');
+      const res = await fetch(`${API_BASE}/api/v1/sessions`);
       if (!res.ok) return;
       const sessions = await res.json();
 
@@ -1129,7 +1133,7 @@ class EchoBaseApp {
 
   async createNewSession() {
     try {
-      const res = await fetch('/api/v1/sessions/new', {
+      const res = await fetch(`${API_BASE}/api/v1/sessions/new`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ sliding_window_size: 5 }),
@@ -1148,7 +1152,7 @@ class EchoBaseApp {
 
   async loadSessionHistory(sessionId) {
     try {
-      const res = await fetch(`/api/v1/sessions/${sessionId}`);
+      const res = await fetch(`${API_BASE}/api/v1/sessions/${sessionId}`);
       if (!res.ok) throw new Error('Session not found');
       const data = await res.json();
 
@@ -1229,7 +1233,7 @@ class EchoBaseApp {
       return;
     }
     try {
-      await fetch(`/api/v1/sessions/${this.currentSessionId}/clear`, { method: 'POST' });
+      await fetch(`${API_BASE}/api/v1/sessions/${this.currentSessionId}/clear`, { method: 'POST' });
     } catch (e) {
       console.warn('Error clearing session:', e);
     }
@@ -1240,7 +1244,7 @@ class EchoBaseApp {
 
   async deleteSession(sessionId) {
     try {
-      await fetch(`/api/v1/sessions/${sessionId}`, { method: 'DELETE' });
+      await fetch(`${API_BASE}/api/v1/sessions/${sessionId}`, { method: 'DELETE' });
       if (this.currentSessionId === sessionId) {
         await this.createNewSession();
       } else {

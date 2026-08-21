@@ -41,10 +41,10 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
     )
 
-    # CORS Middleware
+    # CORS Middleware with configurable allowed origins (Vercel, Render, local dev)
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=["*"],
+        allow_origins=settings.get_allowed_origins(),
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
@@ -82,10 +82,22 @@ def create_app() -> FastAPI:
         """Ultra-fast top-level health check endpoint for cloud load balancers and orchestrators."""
         current_settings = get_settings()
         return {
-            "status": "healthy",
+            "status": "ok",
             "service": current_settings.APP_NAME,
             "version": current_settings.APP_VERSION,
             "mode": current_settings.effective_mode,
+        }
+
+    @app.get("/health/ready")
+    async def readiness_check():
+        """Readiness probe verifying component configuration without expensive queries."""
+        current_settings = get_settings()
+        return {
+            "status": "ready",
+            "mode": current_settings.effective_mode,
+            "qdrant": "cloud" if current_settings.QDRANT_URL else "local_or_memory",
+            "llm": current_settings.LLM_PROVIDER,
+            "search_enabled": current_settings.SEARCH_WEB_ENABLED,
         }
 
     @app.get("/api")
@@ -103,11 +115,13 @@ def create_app() -> FastAPI:
 
     @app.exception_handler(Exception)
     async def global_exception_handler(request: Request, exc: Exception):
+        import logging
+        logging.getLogger("echobase.error").error(f"Unhandled exception on {request.url.path}: {exc}", exc_info=True)
         return JSONResponse(
             status_code=500,
             content={
-                "error": "InternalServerError",
-                "message": str(exc) if settings.DEBUG else "An unexpected error occurred.",
+                "error": "service_unavailable",
+                "message": str(exc) if settings.DEBUG else "EchoBase is temporarily unable to complete the request.",
             },
         )
 
