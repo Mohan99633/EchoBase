@@ -77,12 +77,25 @@ def create_app() -> FastAPI:
             "health_check": "/api/v1/health",
         }
 
+    @app.get("/health")
+    async def health_check_root():
+        """Ultra-fast top-level health check endpoint for cloud load balancers and orchestrators."""
+        current_settings = get_settings()
+        return {
+            "status": "healthy",
+            "service": current_settings.APP_NAME,
+            "version": current_settings.APP_VERSION,
+            "mode": current_settings.effective_mode,
+        }
+
     @app.get("/api")
     async def api_info():
         """Return basic API metadata and status."""
+        current_settings = get_settings()
         return {
-            "name": settings.APP_NAME,
-            "version": settings.APP_VERSION,
+            "name": current_settings.APP_NAME,
+            "version": current_settings.APP_VERSION,
+            "mode": current_settings.effective_mode,
             "status": "online",
             "docs_url": "/docs",
             "health_check": "/api/v1/health",

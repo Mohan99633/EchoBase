@@ -92,9 +92,15 @@ class RAGOrchestrator(BaseOrchestrator):
     ):
         self.settings = get_settings()
         self.retrieval_service = retrieval_service or HybridRetrievalService()
-        self.generator = generator or (
-            MockLLMGenerator() if self.settings.LLM_PROVIDER == "mock" else LocalLLMGenerator()
-        )
+        if generator is not None:
+            self.generator = generator
+        elif self.settings.LLM_PROVIDER == "gemini":
+            from app.llm.gemini_generator import GeminiLLMGenerator
+            self.generator = GeminiLLMGenerator()
+        elif self.settings.LLM_PROVIDER == "mock":
+            self.generator = MockLLMGenerator()
+        else:
+            self.generator = LocalLLMGenerator()
         self.guardrails_engine = guardrails_engine or EchoBaseGuardrailsEngine()
         self.budget_limit_ms = budget_limit_ms or self.settings.LATENCY_BUDGET_TOTAL_MS
 

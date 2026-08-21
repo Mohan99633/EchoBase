@@ -57,11 +57,22 @@ def test_get_settings_singleton():
 
 
 def test_settings_cloud_free_mode(monkeypatch):
-    """Verify CLOUD_FREE runtime mode configuration."""
-    monkeypatch.setenv("RUNTIME_MODE", "CLOUD_FREE")
+    """Verify CLOUD / CLOUD_FREE runtime mode configuration."""
+    monkeypatch.setenv("MODE", "CLOUD")
     monkeypatch.setenv("ENABLE_DEV_ENDPOINTS", "true")
     
     settings = Settings()
-    assert settings.RUNTIME_MODE == "CLOUD_FREE"
+    assert settings.effective_mode == "CLOUD"
+    assert settings.is_cloud_mode is True
     assert settings.ENABLE_DEV_ENDPOINTS is True
+
+
+def test_settings_local_full_mode(monkeypatch):
+    """Verify LOCAL_FULL runtime mode configuration."""
+    monkeypatch.setenv("MODE", "LOCAL_FULL")
+    
+    settings = Settings()
+    assert settings.effective_mode == "LOCAL_FULL"
+    assert settings.is_cloud_mode is False
+
 

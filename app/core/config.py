@@ -17,16 +17,30 @@ class Settings(BaseSettings):
         case_sensitive=False,
     )
 
-    # Application
+    # Application & Runtime Mode
     APP_NAME: str = "EchoBase"
     APP_VERSION: str = "1.0.0"
     ENVIRONMENT: Literal["development", "staging", "production", "test"] = "production"
-    RUNTIME_MODE: Literal["LOCAL_FULL", "CLOUD_FREE"] = "LOCAL_FULL"
+    MODE: Optional[str] = None  # Accepts "LOCAL_FULL" or "CLOUD" via MODE env var
+    RUNTIME_MODE: Literal["LOCAL_FULL", "CLOUD", "CLOUD_FREE"] = "LOCAL_FULL"
     ENABLE_DEV_ENDPOINTS: bool = False
     DEBUG: bool = False
     LOG_LEVEL: str = "INFO"
     HOST: str = "0.0.0.0"
     PORT: int = 8000
+
+    @property
+    def effective_mode(self) -> str:
+        """Returns normalized active mode: 'LOCAL_FULL' or 'CLOUD'."""
+        mode_val = (self.MODE or self.RUNTIME_MODE).upper().strip()
+        if mode_val in ["CLOUD", "CLOUD_FREE", "LIGHTWEIGHT"]:
+            return "CLOUD"
+        return "LOCAL_FULL"
+
+    @property
+    def is_cloud_mode(self) -> bool:
+        """True if running in lightweight CLOUD mode without requiring multi-GB local datasets/models."""
+        return self.effective_mode == "CLOUD"
 
     # Paths
     BASE_DIR: Path = Field(default_factory=lambda: Path(__file__).resolve().parent.parent.parent)
