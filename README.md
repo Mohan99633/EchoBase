@@ -1,3 +1,14 @@
+---
+title: EchoBase Voice RAG
+emoji: 🎙️
+colorFrom: indigo
+colorTo: blue
+sdk: docker
+app_port: 7860
+pinned: false
+license: mit
+---
+
 # 🎙️ EchoBase — Speak to your knowledge.
 
 [![Sub-200ms Latency](https://img.shields.io/badge/Latency-Sub--200ms%20Verified-06b6d4.svg)](#-performance--latency-benchmarks)
@@ -6,7 +17,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20Docker-orange.svg)](#-quickstart)
 
-**EchoBase** is an open-source, local-first, voice-native Retrieval-Augmented Generation (RAG) system engineered for ultra-low latency (<200 ms) over the authoritative **AI4Bharat/MSMARCO-XI** multilingual dataset and live web sources.
+**EchoBase** is an open-source, voice-native Retrieval-Augmented Generation (RAG) system engineered for ultra-low latency (<200 ms) over the authoritative **AI4Bharat/MSMARCO-XI** multilingual dataset and live web sources.
 
 ---
 

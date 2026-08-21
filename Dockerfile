@@ -1,7 +1,8 @@
 # ==============================================================================
-# EchoBase Production Multi-Stage Dockerfile (Ultra-Fast Voice Indic RAG)
+# EchoBase Production Dockerfile (Universal: Local Docker & Hugging Face Spaces)
 # ==============================================================================
 
+# Build Stage
 FROM python:3.11-slim as builder
 
 WORKDIR /build
@@ -18,6 +19,9 @@ RUN pip install --no-cache-dir --user -r requirements.txt
 # Final Runtime Stage
 FROM python:3.11-slim as runtime
 
+# Create non-root user (UID 1000 for Hugging Face Spaces compatibility)
+RUN useradd -m -u 1000 user
+
 WORKDIR /app
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -27,21 +31,32 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 # Copy installed Python packages from builder
-COPY --from=builder /root/.local /root/.local
-ENV PATH=/root/.local/bin:$PATH
+COPY --from=builder /root/.local /home/user/.local
+ENV PATH=/home/user/.local/bin:$PATH
 ENV PYTHONUNBUFFERED=1
 ENV PYTHONDONTWRITEBYTECODE=1
+
+# Cloud default environment variables
+ENV MODE=CLOUD
+ENV RUNTIME_MODE=CLOUD
+ENV HOST=0.0.0.0
+ENV PORT=7860
 
 # Copy project source code
 COPY app/ ./app/
 COPY static/ ./static/
-COPY data/ ./data/
 COPY scripts/ ./scripts/
-COPY pyproject.toml .env.example ./
+COPY pyproject.toml .env.example README.md LICENSE ./
 
+# Ensure appropriate directory permissions
+RUN mkdir -p data models .cache && chown -R user:user /app /home/user
+
+USER user
+
+EXPOSE 7860
 EXPOSE 8000
 
-HEALTHCHECK --interval=15s --timeout=5s --start-period=10s --retries=3 \
-  CMD curl -f http://localhost:8000/api/v1/health || exit 1
+HEALTHCHECK --interval=20s --timeout=5s --start-period=10s --retries=3 \
+  CMD curl -f http://localhost:${PORT:-7860}/health || curl -f http://localhost:${PORT:-7860}/api/v1/health || exit 1
 
-CMD ["uvicorn", "app.api.main:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["sh", "-c", "uvicorn app.api.main:app --host 0.0.0.0 --port ${PORT:-7860}"]
