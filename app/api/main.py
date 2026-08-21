@@ -1,0 +1,104 @@
+"""EchoBase Main FastAPI Application Entrypoint."""
+
+from contextlib import asynccontextmanager
+from pathlib import Path
+from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+from app.core.config import get_settings
+from app.api.routers import system_router, rag_router, voice_router, ingestion_router, evaluation_router, sessions_router
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Application lifespan context manager for startup and shutdown hooks."""
+    settings = get_settings()
+    settings.ensure_directories()
+    # Pre-warm pipeline components and indices on startup
+    try:
+        from app.api.routers.rag import get_orchestrator
+        from app.core.schemas import QueryRequest
+        orchestrator = get_orchestrator(settings)
+        # Execute micro warmup queries to compile and cache vector search, lexical index, reranker, and guardrails
+        await orchestrator.query(QueryRequest(query="నమస్కారం", language="te", top_k=1))
+        await orchestrator.query(QueryRequest(query="What is the capital of India?", language="en", top_k=2))
+        await orchestrator.query(QueryRequest(query="భారతదేశ రాజధాని ఏమిటి?", language="te", top_k=2))
+    except Exception as e:
+        import logging
+        logging.getLogger(__name__).warning(f"Pipeline warmup note: {e}")
+    yield
+
+
+def create_app() -> FastAPI:
+    """Application factory for EchoBase API."""
+    settings = get_settings()
+
+    app = FastAPI(
+        title=f"{settings.APP_NAME} API",
+        version=settings.APP_VERSION,
+        description="Ultra-low latency, local-first Voice RAG system powered by AI4Bharat & Sarvam STT.",
+        lifespan=lifespan,
+    )
+
+    # CORS Middleware
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=["*"],
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+
+    # Mount API routers
+    app.include_router(system_router)
+    app.include_router(rag_router)
+    app.include_router(voice_router)
+    app.include_router(ingestion_router)
+    app.include_router(evaluation_router)
+    app.include_router(sessions_router)
+
+    # Mount Static Web Assets
+    static_dir = settings.BASE_DIR / "static"
+    if static_dir.exists():
+        app.mount("/static", StaticFiles(directory=str(static_dir)), name="static")
+
+    @app.get("/")
+    async def root():
+        """Serve the main EchoBase Voice RAG user interface directly at http://localhost:8000/."""
+        index_file = settings.BASE_DIR / "static" / "index.html"
+        if index_file.exists():
+            return FileResponse(str(index_file), media_type="text/html")
+        return {
+            "name": settings.APP_NAME,
+            "version": settings.APP_VERSION,
+            "status": "online",
+            "docs_url": "/docs",
+            "health_check": "/api/v1/health",
+        }
+
+    @app.get("/api")
+    async def api_info():
+        """Return basic API metadata and status."""
+        return {
+            "name": settings.APP_NAME,
+            "version": settings.APP_VERSION,
+            "status": "online",
+            "docs_url": "/docs",
+            "health_check": "/api/v1/health",
+        }
+
+    @app.exception_handler(Exception)
+    async def global_exception_handler(request: Request, exc: Exception):
+        return JSONResponse(
+            status_code=500,
+            content={
+                "error": "InternalServerError",
+                "message": str(exc) if settings.DEBUG else "An unexpected error occurred.",
+            },
+        )
+
+    return app
+
+
+app = create_app()

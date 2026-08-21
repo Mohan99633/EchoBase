@@ -1,0 +1,145 @@
+"""EchoBase Configuration and Environment Management."""
+
+from functools import lru_cache
+from pathlib import Path
+from typing import Literal, Optional
+from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    """Application settings and configuration parameters."""
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+        case_sensitive=False,
+    )
+
+    # Application
+    APP_NAME: str = "EchoBase"
+    APP_VERSION: str = "1.0.0"
+    ENVIRONMENT: Literal["development", "staging", "production", "test"] = "production"
+    RUNTIME_MODE: Literal["LOCAL_FULL", "CLOUD_FREE"] = "LOCAL_FULL"
+    ENABLE_DEV_ENDPOINTS: bool = False
+    DEBUG: bool = False
+    LOG_LEVEL: str = "INFO"
+    HOST: str = "0.0.0.0"
+    PORT: int = 8000
+
+    # Paths
+    BASE_DIR: Path = Field(default_factory=lambda: Path(__file__).resolve().parent.parent.parent)
+    DATA_DIR: Path = Field(default_factory=lambda: Path(__file__).resolve().parent.parent.parent / "data")
+    INDEX_DIR: Path = Field(default_factory=lambda: Path(__file__).resolve().parent.parent.parent / "data" / "indices")
+    MODELS_DIR: Path = Field(default_factory=lambda: Path(__file__).resolve().parent.parent.parent / "models")
+    CACHE_DIR: Path = Field(default_factory=lambda: Path(__file__).resolve().parent.parent.parent / ".cache")
+
+    # Hardware & Compute
+    DEVICE: Literal["auto", "cuda", "cpu"] = "auto"
+    CUDA_VISIBLE_DEVICES: Optional[str] = None
+    NUM_THREADS: int = 4
+    VRAM_BUDGET_GB: float = 4.0
+
+    # Dataset (AI4Bharat / MSMARCO-XI Indic)
+    DATASET_NAME: str = "ai4bharat/msmarco-xi"
+    DEFAULT_LANGUAGE: str = "en"
+    SUPPORTED_LANGUAGES: list[str] = [
+        "en",  # English (Default)
+        "hi",  # Hindi
+        "te",  # Telugu
+        "ta",  # Tamil
+        "bn",  # Bengali
+        "mr",  # Marathi
+        "gu",  # Gujarati
+        "kn",  # Kannada
+        "ml",  # Malayalam
+        "pa",  # Punjabi
+        "or",  # Odia
+        "as",  # Assamese
+        "ne",  # Nepali
+        "ur",  # Urdu
+        "sa",  # Sanskrit
+    ]
+
+    # Retrieval & Search Parameters
+    EMBEDDING_MODEL_NAME: str = "sentence-transformers/all-MiniLM-L6-v2"
+    EMBEDDING_DIMENSION: int = 384
+    DENSE_TOP_K: int = 20
+    BM25_TOP_K: int = 20
+    RERANKER_MODEL_NAME: str = "cross-encoder/ms-marco-TinyBERT-L-2-v2"
+    RERANK_TOP_K: int = 5
+    RRF_K: int = 60  # Constant for Reciprocal Rank Fusion
+    HYBRID_ALPHA: float = 0.5  # Dense weight in hybrid score
+    HYBRID_BETA: float = 0.5   # Lexical BM25 weight in hybrid score
+    RELEVANCE_THRESHOLD: float = 0.25  # Minimum relevance score threshold to avoid hallucinating on low-confidence retrieval
+    DIVERSITY_MAX_PER_DOC: int = 2     # Max chunks to return from the same document
+    LANGUAGE_BOOST_FACTOR: float = 1.35 # Score multiplier for chunks matching the detected query language
+
+    # Vector Database (Local Qdrant)
+    VECTOR_DB_URL: Optional[str] = "http://localhost:6333"
+    VECTOR_DB_COLLECTION: str = "echobase_indic_chunks"
+    USE_IN_MEMORY_VECTOR_STORE: bool = False
+
+    # Local LLM Parameters (Official Qwen3-4B GGUF / Gemini / Mock)
+    LLM_PROVIDER: Literal["local_llama_cpp", "mock", "gemini"] = "mock"
+    LLM_REPO_ID: str = "Qwen/Qwen3-4B-GGUF"
+    LLM_FILENAME: str = "Qwen3-4B-Q4_K_M.gguf"
+    LLM_CONTEXT_WINDOW: int = 2048
+    LLM_MAX_OUTPUT_TOKENS: int = 256
+    LLM_GPU_LAYERS: int = -1  # -1 = offload all layers to GPU
+    LLM_TEMPERATURE: float = 0.0
+    
+    # Gemini Configuration
+    GEMINI_API_KEY: Optional[str] = None
+    GEMINI_MODEL: str = "gemini-3.1-pro"
+
+    @property
+    def LLM_MODEL_PATH(self) -> Path:
+        return self.MODELS_DIR / self.LLM_FILENAME
+
+    # Sarvam STT & Voice API
+    SARVAM_API_KEY: Optional[str] = None
+    SARVAM_STT_ENDPOINT: str = "https://api.sarvam.ai/speech-to-text"
+    SARVAM_STT_MODEL: str = "saarika:v2.5"
+    SARVAM_TTS_ENDPOINT: str = "https://api.sarvam.ai/text-to-speech"
+    SARVAM_TRANSLATE_ENDPOINT: str = "https://api.sarvam.ai/translate"
+    VOICE_SAMPLE_RATE: int = 16000
+
+    # Latency Budget & Targets (milliseconds)
+    LATENCY_BUDGET_TOTAL_MS: float = 200.0
+    LATENCY_BUDGET_STT_MS: float = 40.0
+    LATENCY_BUDGET_RETRIEVAL_MS: float = 25.0
+    LATENCY_BUDGET_RERANK_MS: float = 20.0
+    LATENCY_BUDGET_LLM_TTFT_MS: float = 60.0
+    LATENCY_BUDGET_LLM_GEN_MS: float = 40.0
+    LATENCY_BUDGET_GUARDRAILS_MS: float = 15.0
+
+    # Retrieval Confidence Gating & Dynamic Fallback
+    CONFIDENCE_HIGH_THRESHOLD: float = 0.85
+    CONFIDENCE_MEDIUM_THRESHOLD: float = 0.60
+    CONFIDENCE_EXPANDED_TOP_K: int = 40
+
+    # Free / Open-Source SearXNG Web Search Fallback
+    SEARCH_WEB_ENABLED: bool = True
+    SEARXNG_URL: str = "http://localhost:8080"
+    SEARXNG_TIMEOUT_SECONDS: float = 2.0
+    SEARXNG_MAX_RESULTS: int = 10
+    SEARXNG_MAX_PAGES: int = 3
+    SEARXNG_USER_AGENT: str = "EchoBase-VoiceRAG/1.0 (Indic-Multilingual-Search)"
+
+    # Guardrails & Grounding
+    GROUNDING_THRESHOLD: float = 0.60
+
+    def ensure_directories(self) -> None:
+        """Create necessary project storage directories if they do not exist."""
+        for path in [self.DATA_DIR, self.INDEX_DIR, self.MODELS_DIR, self.CACHE_DIR]:
+            path.mkdir(parents=True, exist_ok=True)
+
+
+@lru_cache()
+def get_settings() -> Settings:
+    """Return a cached singleton instance of application settings."""
+    settings = Settings()
+    settings.ensure_directories()
+    return settings

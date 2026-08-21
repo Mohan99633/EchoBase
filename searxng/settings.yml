@@ -1,0 +1,50 @@
+# SearXNG configuration optimized for EchoBase Multilingual Voice-RAG
+
+use_default_settings: true
+
+general:
+  debug: false
+  instance_name: "EchoBase-SearXNG"
+  donation_url: false
+  contact_url: false
+
+search:
+  safe_search: 1
+  autocomplete: ""
+  default_lang: "auto"
+  ban_time_on_fail: 5
+  max_ban_time_on_fail: 120
+  formats:
+    - html
+    - json
+
+server:
+  port: 8080
+  bind_address: "0.0.0.0"
+  secret_key: "echobase_searxng_metasearch_secret_key_change_in_prod"
+  base_url: false
+  image_proxy: false
+  http_protocol_version: "1.1"
+  limiter: false
+
+engines:
+  - name: google
+    engine: google
+    shortcut: go
+    use_mobile_ui: false
+
+  - name: duckduckgo
+    engine: duckduckgo
+    shortcut: ddg
+
+  - name: bing
+    engine: bing
+    shortcut: bi
+
+  - name: wikipedia
+    engine: wikipedia
+    shortcut: wp
+
+  - name: wikidata
+    engine: wikidata
+    shortcut: wd

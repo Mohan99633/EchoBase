@@ -1,0 +1,38 @@
+[
+  {"id": "q_hi_001", "language": "hi", "query": "भारत की राजधानी क्या है?", "expected_intent": "capital"},
+  {"id": "q_hi_002", "language": "hi", "query": "ताजमहल किसने और क्यों बनवाया था?", "expected_intent": "monument"},
+  {"id": "q_hi_003", "language": "hi", "query": "सूर्य से पृथ्वी तक प्रकाश आने में कितना समय लगता है?", "expected_intent": "astronomy"},
+  {"id": "q_hi_004", "language": "hi", "query": "पायथन भाषा का आविष्कार किसने किया?", "expected_intent": "tech"},
+  {"id": "q_hi_005", "language": "hi", "query": "दुनिया की सबसे ऊँची पर्वत चोटी कौन सी है?", "expected_intent": "geography"},
+  {"id": "q_hi_006", "language": "hi", "query": "भारत के राष्ट्रपति भवन का महत्व क्या है?", "expected_intent": "governance"},
+  {"id": "q_hi_007", "language": "hi", "query": "सौर मंडल में कुल कितने ग्रह हैं?", "expected_intent": "astronomy"},
+  {"id": "q_hi_008", "language": "hi", "query": "आगरा में यमुना किनारे कौन सा स्मारक है?", "expected_intent": "monument"},
+
+  {"id": "q_bn_001", "language": "bn", "query": "পশ্চিমবঙ্গের রাজধানী কোনটি?", "expected_intent": "capital"},
+  {"id": "q_bn_002", "language": "bn", "query": "রবীন্দ্রনাথ ঠাকুর কত সালে নোবেল पुरस्कार পান?", "expected_intent": "literature"},
+  {"id": "q_bn_003", "language": "bn", "query": "হুগলি নদীর তীরে কোন শহরটি অবস্থিত?", "expected_intent": "geography"},
+  {"id": "q_bn_004", "language": "bn", "query": "গীতাঞ্জলি কাব্যগ্রন্থের লেখক কে?", "expected_intent": "literature"},
+  {"id": "q_bn_005", "language": "bn", "query": "পূর্ব ভারতের প্রধান সাংস্কৃতিক কেন্দ্র কোনটি?", "expected_intent": "culture"},
+
+  {"id": "q_ta_001", "language": "ta", "query": "இந்தியாவின் தலைநகரம் எது?", "expected_intent": "capital"},
+  {"id": "q_ta_002", "language": "ta", "query": "தாஜ்மஹால் யாரால் கட்டப்பட்டது?", "expected_intent": "monument"},
+  {"id": "q_ta_003", "language": "ta", "query": "சூரியனிலிருந்து பூமிக்கு ஒளி வர எவ்வளவு நேரம் ஆகும்?", "expected_intent": "astronomy"},
+  {"id": "q_ta_004", "language": "ta", "query": "ஆக்ராவில் அமைந்துள்ள உலகப் புகழ்பெற்ற நினைவுச்சின்னம் எது?", "expected_intent": "monument"},
+
+  {"id": "q_te_001", "language": "te", "query": "భారతదేశ రాజధాని ఏమిటి?", "expected_intent": "capital"},
+  {"id": "q_te_002", "language": "te", "query": "తాజ్ మహల్ ఎవరు నిర్మించారు?", "expected_intent": "monument"},
+  {"id": "q_te_003", "language": "te", "query": "సూర్యుడి కాంతి భూమికి చేరడానికి ఎంత సమయం పడుతుంది?", "expected_intent": "astronomy"},
+  {"id": "q_te_004", "language": "te", "query": "భారత ప్రభుత్వ కార్యనిర్వాహక ప్రధాన కేంద్రం ఎక్కడ ఉంది?", "expected_intent": "governance"},
+
+  {"id": "q_mr_001", "language": "mr", "query": "भारताची राजधानी कोणती आहे?", "expected_intent": "capital"},
+  {"id": "q_mr_002", "language": "mr", "query": "ताजमहाल कोणी बांधला?", "expected_intent": "monument"},
+  {"id": "q_mr_003", "language": "mr", "query": "सूर्याचा प्रकाश पृथ्वीपर्यंत पोहोचण्यास किती वेळ लागतो?", "expected_intent": "astronomy"},
+  {"id": "q_mr_004", "language": "mr", "query": "भारताची संसद आणि सर्वोच्च न्यायालय कोठे आहे?", "expected_intent": "governance"},
+
+  {"id": "q_en_001", "language": "en", "query": "What is the capital of India?", "expected_intent": "capital"},
+  {"id": "q_en_002", "language": "en", "query": "Who built the Taj Mahal and why?", "expected_intent": "monument"},
+  {"id": "q_en_003", "language": "en", "query": "What is the speed of light in vacuum?", "expected_intent": "physics"},
+  {"id": "q_en_004", "language": "en", "query": "What are the primary inputs and outputs of photosynthesis?", "expected_intent": "biology"},
+  {"id": "q_en_005", "language": "en", "query": "Where is the river Yamuna located?", "expected_intent": "geography"},
+  {"id": "q_en_006", "language": "en", "query": "How long does sunlight take to reach the Earth?", "expected_intent": "astronomy"}
+]

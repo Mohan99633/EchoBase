@@ -1,0 +1,53 @@
+version: '3.8'
+
+services:
+  echobase:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: echobase-app
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      - APP_ENV=production
+      - RUNTIME_MODE=${RUNTIME_MODE:-LOCAL_FULL}
+      - LLM_PROVIDER=${LLM_PROVIDER:-mock}
+      - SARVAM_API_KEY=${SARVAM_API_KEY:-}
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+      - LATENCY_BUDGET_TOTAL_MS=200
+      - DEFAULT_LANGUAGE=en
+      - DEVICE=auto
+      - SEARXNG_URL=http://searxng:8080
+    volumes:
+      - ./data:/app/data
+      - ./models:/app/models
+    depends_on:
+      - searxng
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/api/v1/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+
+  searxng:
+    image: docker.io/searxng/searxng:latest
+    container_name: echobase-searxng
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./searxng:/etc/searxng:rw
+    environment:
+      - SEARXNG_BASE_URL=http://localhost:8080/
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - SETGID
+      - SETUID
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "1m"
+        max-file: "1"

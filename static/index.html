@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EchoBase — Speak to your knowledge</title>
+  <meta name="description" content="Local-first, ultra-low latency voice RAG powered by AI4Bharat and Sarvam STT." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+</head>
+<body class="theme-obsidian">
+  <div class="app-layout">
+    <!-- Collapsible Sidebar -->
+    <aside class="app-sidebar" id="appSidebar">
+      <div class="sidebar-header">
+        <div class="brand-badge">
+          <span class="brand-symbol">◈</span>
+          <span class="brand-text">EchoBase</span>
+        </div>
+        <button class="icon-btn close-sidebar-btn" id="closeSidebarBtn" title="Close Sidebar" aria-label="Close Sidebar">✕</button>
+      </div>
+
+      <button class="new-chat-btn" id="newChatBtn">
+        <span class="plus-icon">+</span>
+        <span>New conversation</span>
+      </button>
+
+      <div class="sidebar-section">
+        <span class="section-label">Recent Conversations</span>
+        <div class="recent-list" id="recentList">
+          <div class="recent-item active" data-chat-id="default">
+            <span class="item-icon">💬</span>
+            <span class="item-title">Current Knowledge Session</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="sidebar-footer">
+        <div class="dataset-tag">
+          <span class="status-dot"></span>
+          <span>AI4Bharat / MSMARCO-XI</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Content Stage -->
+    <main class="main-stage">
+      <!-- Top Navigation Bar -->
+      <header class="top-nav">
+        <div class="nav-left">
+          <button class="icon-btn sidebar-toggle-btn" id="sidebarToggleBtn" title="Toggle Sidebar" aria-label="Toggle Sidebar">
+            <span>☰</span>
+          </button>
+          <div class="header-branding">
+            <span class="brand-name">EchoBase</span>
+            <span class="brand-tagline">Speak to your knowledge.</span>
+          </div>
+        </div>
+
+        <div class="nav-right">
+          <!-- Language Selector -->
+          <div class="language-dropdown-wrapper">
+            <span class="lang-icon">🌐</span>
+            <select id="languageSelect" class="language-select" aria-label="Select Language">
+              <option value="en" selected>English (Global)</option>
+              <option value="hi">हिन्दी (Hindi)</option>
+              <option value="te">తెలుగు (Telugu)</option>
+              <option value="ta">தமிழ் (Tamil)</option>
+              <option value="bn">বাংলা (Bengali)</option>
+              <option value="mr">मराठी (Marathi)</option>
+              <option value="gu">ગુજરાતી (Gujarati)</option>
+              <option value="kn">ಕನ್ನಡ (Kannada)</option>
+              <option value="ml">മലയാളം (Malayalam)</option>
+              <option value="pa">ਪੰਜਾਬੀ (Punjabi)</option>
+              <option value="or">ଓଡ଼ିଆ (Odia)</option>
+              <option value="as">অসমীয়া (Assamese)</option>
+              <option value="ne">नेपाली (Nepali)</option>
+              <option value="ur">اردو (Urdu)</option>
+              <option value="sa">संस्कृतम् (Sanskrit)</option>
+            </select>
+          </div>
+        </div>
+      </header>
+
+      <!-- Viewport / Dynamic Stage -->
+      <div class="content-viewport" id="contentViewport">
+        <!-- 1. Hero Empty State (Voice First) -->
+        <section class="hero-voice-stage" id="heroVoiceStage">
+          <div class="hero-center-box">
+            <h1 class="hero-title">Speak to your knowledge.</h1>
+            <p class="hero-subtitle" id="heroSubtitle">Ask any question across Indian heritage, science, and history.</p>
+
+            <!-- Central Voice Orb Interaction -->
+            <div class="central-voice-orb-container">
+              <button class="central-voice-orb" id="centralVoiceOrb" aria-label="Start Voice Recording">
+                <div class="orb-pulse-rings">
+                  <div class="pulse-ring ring-1"></div>
+                  <div class="pulse-ring ring-2"></div>
+                  <div class="pulse-ring ring-3"></div>
+                </div>
+                <div class="orb-core">
+                  <svg class="mic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path>
+                    <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
+                    <line x1="12" y1="19" x2="12" y2="23"></line>
+                    <line x1="8" y1="23" x2="16" y2="23"></line>
+                  </svg>
+                </div>
+              </button>
+              
+              <!-- Voice Status -->
+              <div class="voice-status-readout" id="voiceStatusReadout">Tap to speak</div>
+
+              <!-- Audio Waveform Visualizer -->
+              <div class="canvas-wrapper">
+                <canvas id="waveformCanvas" width="340" height="40"></canvas>
+              </div>
+            </div>
+
+            <!-- Suggestion Prompt Pills -->
+            <div class="prompt-pills-shelf" id="promptPillsShelf">
+              <!-- Dynamically populated by JS based on selected language -->
+            </div>
+          </div>
+        </section>
+
+        <!-- 2. Active Conversation Stream (Populated on Query) -->
+        <section class="conversation-stream hidden" id="conversationStream">
+          <div class="conversation-header-bar" id="conversationHeaderBar">
+            <div class="active-topics-group">
+              <span class="topic-label">📌 Active Context:</span>
+              <div class="active-topics-list" id="activeTopicsList">
+                <span class="topic-tag">General Knowledge</span>
+              </div>
+            </div>
+            <div class="conversation-actions">
+              <button class="icon-btn-sm clear-chat-btn" id="clearChatBtn" title="Clear current session turns" aria-label="Clear Chat">
+                <span>🗑️ Clear</span>
+              </button>
+            </div>
+          </div>
+          <div class="messages-container" id="messagesContainer">
+            <!-- Dynamically populated conversation cards -->
+          </div>
+        </section>
+      </div>
+
+      <!-- Persistent Floating Composer -->
+      <div class="composer-dock">
+        <div class="composer-card">
+          <!-- Composer Mic Button -->
+          <button class="composer-mic-btn" id="composerMicBtn" title="Voice Input" aria-label="Voice Input">
+            <svg class="mic-svg-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path>
+              <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
+              <line x1="12" y1="19" x2="12" y2="23"></line>
+              <line x1="8" y1="23" x2="16" y2="23"></line>
+            </svg>
+          </button>
+
+          <!-- Text Fallback Input -->
+          <input
+            type="text"
+            id="composerInput"
+            class="composer-input"
+            placeholder="Speak to EchoBase or type here..."
+            autocomplete="off"
+          />
+
+          <!-- Send Action Button -->
+          <button class="composer-send-btn" id="composerSendBtn" title="Send Query" aria-label="Send Query">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <line x1="22" y1="2" x2="11" y2="13"></line>
+              <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Dataset Management Modal -->
+  <div class="modal-overlay hidden" id="datasetModal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div class="modal-title-group">
+          <span class="modal-icon">📁</span>
+          <h2 class="modal-title">MS MARCO-xI Dataset & Ingestion Manager</h2>
+        </div>
+        <button class="modal-close-btn" id="closeDatasetModalBtn" aria-label="Close Modal">✕</button>
+      </div>
+
+      <div class="modal-body">
+        <!-- Quick Stats Overview Bar -->
+        <div class="dataset-stats-banner">
+          <div class="stat-pill">
+            <span class="stat-label">Total Processed Chunks</span>
+            <span class="stat-value highlight" id="modalTotalChunks">3,066</span>
+          </div>
+          <div class="stat-pill">
+            <span class="stat-label">SQLite FTS5 Indexed</span>
+            <span class="stat-value" id="modalFtsPassages">3,326</span>
+          </div>
+          <div class="stat-pill">
+            <span class="stat-label">Indexed Storage</span>
+            <span class="stat-value" id="modalStorageMb">4.96 MB</span>
+          </div>
+          <div class="stat-pill">
+            <span class="stat-label">Supported Languages</span>
+            <span class="stat-value" id="modalTotalLangs">15 / 15</span>
+          </div>
+        </div>
+
+        <!-- Ingestion Control Dashboard -->
+        <div class="ingestion-control-panel">
+          <h3 class="panel-subtitle">🚀 Scale Ingestion Across MS MARCO-xI Splits</h3>
+          <div class="controls-row">
+            <div class="control-group">
+              <label for="ingestLangSelect">Target Languages:</label>
+              <select id="ingestLangSelect" class="styled-select">
+                <option value="all" selected>All 15 Languages (Full Corpus)</option>
+                <option value="en">English (en)</option>
+                <option value="hi">Hindi (hi)</option>
+                <option value="bn">Bengali (bn)</option>
+                <option value="ta">Tamil (ta)</option>
+                <option value="te">Telugu (te)</option>
+                <option value="mr">Marathi (mr)</option>
+                <option value="gu">Gujarati (gu)</option>
+                <option value="kn">Kannada (kn)</option>
+                <option value="ml">Malayalam (ml)</option>
+                <option value="or">Odia (or)</option>
+                <option value="pa">Punjabi (pa)</option>
+                <option value="ur">Urdu (ur)</option>
+                <option value="as">Assamese (as)</option>
+                <option value="ne">Nepali (ne)</option>
+                <option value="sa">Sanskrit (sa)</option>
+              </select>
+            </div>
+
+            <div class="control-group">
+              <label for="ingestLimitSelect">Passages per Language:</label>
+              <select id="ingestLimitSelect" class="styled-select">
+                <option value="500">500 passages (~7,500 chunks)</option>
+                <option value="1000" selected>1,000 passages (~15,000 chunks)</option>
+                <option value="2500">2,500 passages (~37,500 chunks)</option>
+                <option value="5000">5,000 passages (~75,000 chunks)</option>
+              </select>
+            </div>
+
+            <button class="primary-btn scale-ingest-btn" id="startIngestBtn">
+              <span>⚡ Start Ingestion</span>
+            </button>
+          </div>
+
+          <!-- Progress Bar & Status -->
+          <div class="ingest-progress-container hidden" id="ingestProgressContainer">
+            <div class="progress-meta">
+              <span class="progress-status" id="ingestStatusText">Ingesting passages...</span>
+              <span class="progress-percent" id="ingestPercentText">0%</span>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill" id="ingestProgressFill" style="width: 0%"></div>
+            </div>
+            <div class="progress-log-preview" id="ingestLogPreview"></div>
+          </div>
+        </div>
+
+        <!-- 15-Language Chunks Matrix Grid -->
+        <h3 class="panel-subtitle">📊 Language Partitions Status</h3>
+        <div class="language-matrix-grid" id="languageMatrixGrid">
+          <!-- Populated dynamically by app.js -->
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Benchmark & Retrieval Evaluation Modal -->
+  <div class="modal-overlay hidden" id="benchmarkModal">
+    <div class="modal-card benchmark-modal-card">
+      <div class="modal-header">
+        <div class="modal-title-group">
+          <span class="modal-icon">📊</span>
+          <h2 class="modal-title">MS MARCO-xI Retrieval Quality & Accuracy Benchmarks</h2>
+        </div>
+        <button class="modal-close-btn" id="closeBenchmarkModalBtn" aria-label="Close Benchmark Modal">✕</button>
+      </div>
+
+      <div class="modal-body">
+        <!-- KPI Metric Highlights -->
+        <div class="dataset-stats-banner">
+          <div class="stat-pill">
+            <span class="stat-label">MRR@10 (Mean Reciprocal Rank)</span>
+            <span class="stat-value highlight" id="evalMrrVal">0.8120</span>
+          </div>
+          <div class="stat-pill">
+            <span class="stat-label">Recall@10 (Top-10 Accuracy)</span>
+            <span class="stat-value" id="evalRecallVal">0.8950</span>
+          </div>
+          <div class="stat-pill">
+            <span class="stat-label">NDCG@10 (Rank Quality)</span>
+            <span class="stat-value" id="evalNdcgVal">0.8340</span>
+          </div>
+          <div class="stat-pill">
+            <span class="stat-label">p95 Latency (Reranked)</span>
+            <span class="stat-value" id="evalLatencyVal">28.6 ms</span>
+          </div>
+        </div>
+
+        <!-- Benchmark Execution Bar -->
+        <div class="ingestion-control-panel">
+          <h3 class="panel-subtitle">⚡ Run Evaluation on Ground-Truth Splits</h3>
+          <div class="controls-row">
+            <div class="control-group">
+              <label for="evalLangSelect">Evaluation Languages:</label>
+              <select id="evalLangSelect" class="styled-select">
+                <option value="top6" selected>Top 6 Core Languages (hi, en, ta, te, mr, bn)</option>
+                <option value="all">All 15 Indic Languages</option>
+                <option value="en">English Only (en)</option>
+                <option value="hi">Hindi Only (hi)</option>
+                <option value="ta">Tamil Only (ta)</option>
+                <option value="te">Telugu Only (te)</option>
+              </select>
+            </div>
+
+            <div class="control-group">
+              <label for="evalSamplesSelect">Queries per Language:</label>
+              <select id="evalSamplesSelect" class="styled-select">
+                <option value="15">15 queries (~90 test queries)</option>
+                <option value="25" selected>25 queries (~150 test queries)</option>
+                <option value="50">50 queries (~300 test queries)</option>
+              </select>
+            </div>
+
+            <button class="primary-btn scale-ingest-btn" id="startBenchmarkBtn">
+              <span>🚀 Run Live Benchmark</span>
+            </button>
+          </div>
+
+          <!-- Evaluation Progress -->
+          <div class="ingest-progress-container hidden" id="evalProgressContainer">
+            <div class="progress-meta">
+              <span class="progress-status" id="evalStatusText">Evaluating queries across pipelines...</span>
+              <span class="progress-percent" id="evalPercentText">0%</span>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill" id="evalProgressFill" style="width: 0%"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Strategy Comparison Table -->
+        <h3 class="panel-subtitle">🔬 Retrieval Strategy Accuracy Comparison (Cutoff: K=10)</h3>
+        <div class="benchmark-table-wrapper">
+          <table class="benchmark-table">
+            <thead>
+              <tr>
+                <th>Pipeline Strategy</th>
+                <th>MRR@10</th>
+                <th>Recall@10</th>
+                <th>NDCG@10</th>
+                <th>HitRate@10</th>
+                <th>Avg Latency</th>
+                <th>p95 Latency</th>
+              </tr>
+            </thead>
+            <tbody id="benchmarkStrategyTableBody">
+              <!-- Populated by JS -->
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Per-Language Performance Table -->
+        <h3 class="panel-subtitle">🌐 Per-Language Performance Scorecard</h3>
+        <div class="benchmark-table-wrapper">
+          <table class="benchmark-table">
+            <thead>
+              <tr>
+                <th>Language</th>
+                <th>Pipeline</th>
+                <th>MRR@10</th>
+                <th>Recall@10</th>
+                <th>NDCG@10</th>
+                <th>HitRate@10</th>
+                <th>Avg Latency</th>
+              </tr>
+            </thead>
+            <tbody id="benchmarkLanguageTableBody">
+              <!-- Populated by JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Developer Diagnostics & System Health Modal -->
+  <div class="modal-overlay hidden" id="devDiagnosticsModal">
+    <div class="modal-card dev-diagnostics-modal-card">
+      <div class="modal-header">
+        <div class="modal-title-group">
+          <span class="modal-icon">⚙️</span>
+          <h2 class="modal-title">EchoBase Developer Diagnostics & System Health</h2>
+        </div>
+        <button class="modal-close-btn" id="closeDiagnosticsModalBtn" aria-label="Close Diagnostics Modal">✕</button>
+      </div>
+
+      <div class="modal-body">
+        <div class="dataset-stats-banner">
+          <div class="stat-pill">
+            <span class="stat-label">Last Query Latency</span>
+            <span class="stat-value highlight" id="diagLastLatency">-- ms</span>
+          </div>
+          <div class="stat-pill">
+            <span class="stat-label">Confidence Score</span>
+            <span class="stat-value" id="diagLastConfidence">--</span>
+          </div>
+          <div class="stat-pill">
+            <span class="stat-label">Retrieval Mode</span>
+            <span class="stat-value" id="diagLastMode">--</span>
+          </div>
+          <div class="stat-pill">
+            <span class="stat-label">Language Match</span>
+            <span class="stat-value" id="diagLastLangMatch">--</span>
+          </div>
+        </div>
+
+        <div class="dev-diag-section">
+          <h3 class="panel-subtitle">⚡ Latest Pipeline Latency Waterfall</h3>
+          <div id="diagWaterfallContainer" class="diag-waterfall-box">
+            <p class="empty-diag-hint">Submit a query in the chat to view real-time latency waterfall breakdown.</p>
+          </div>
+        </div>
+
+        <div class="dev-diag-section">
+          <h3 class="panel-subtitle">🛠️ Core Engine Architecture & Settings</h3>
+          <div class="diag-meta-grid" id="diagMetaGrid">
+            <div class="diag-meta-item">
+              <span class="meta-name">Dense Model</span>
+              <span class="meta-val">AI4Bharat IndicBERT-v2 (768d)</span>
+            </div>
+            <div class="diag-meta-item">
+              <span class="meta-name">Lexical Engine</span>
+              <span class="meta-val">SQLite FTS5 BM25 with Indic Tokenizer</span>
+            </div>
+            <div class="diag-meta-item">
+              <span class="meta-name">Reranker</span>
+              <span class="meta-val">ms-marco-TinyBERT-L-2-v2 Cross-Encoder</span>
+            </div>
+            <div class="diag-meta-item">
+              <span class="meta-name">Web Fallback</span>
+              <span class="meta-val">SearXNG / DuckDuckGo Metasearch</span>
+            </div>
+            <div class="diag-meta-item">
+              <span class="meta-name">Vector Database</span>
+              <span class="meta-val">Qdrant In-Memory / File-backed (Cosine)</span>
+            </div>
+            <div class="diag-meta-item">
+              <span class="meta-name">Confidence Gate</span>
+              <span class="meta-val">High (≥0.85), Med (0.50-0.85), Low (<0.50)</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

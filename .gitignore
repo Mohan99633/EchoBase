@@ -1,0 +1,86 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# C extensions
+*.so
+
+# Distribution / packaging
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# Virtual environments & Configuration
+.env
+.env.*
+!.env.example
+.venv
+.venv/
+env/
+venv/
+ENV/
+env.bak/
+venv.bak/
+
+# Testing & Coverage
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+nosetests.xml
+coverage.xml
+*.cover
+*.py,cover
+
+# EchoBase Heavy Models & Weights
+models/*.gguf
+models/
+*.gguf
+.cache/
+*.log
+
+# EchoBase Heavy Datasets & Indices (3.5GB+ MSMARCO-XI chunks & SQLite FTS5)
+data/processed/
+data/indices/
+data/raw/
+data/benchmarks/
+data/reports/
+data/manifests/
+data/evaluation/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+qdrant/
+storage/
+
+# Node modules & Web builds
+node_modules/
+
+# Scratch scripts & temporary data
+scratch/
+.tempmediaStorage/
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
