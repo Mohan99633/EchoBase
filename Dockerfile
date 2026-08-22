@@ -35,6 +35,7 @@ COPY --from=builder /root/.local /home/user/.local
 ENV PATH=/home/user/.local/bin:$PATH
 ENV PYTHONUNBUFFERED=1
 ENV PYTHONDONTWRITEBYTECODE=1
+ENV HF_HOME=/home/user/.cache/huggingface
 
 # Cloud default environment variables
 ENV MODE=CLOUD
@@ -54,9 +55,12 @@ COPY scripts/ ./scripts/
 COPY pyproject.toml .env.example README.md LICENSE ./
 
 # Ensure appropriate directory permissions
-RUN mkdir -p data models .cache && chown -R user:user /app /home/user
+RUN mkdir -p data models .cache /home/user/.cache && chown -R user:user /app /home/user
 
 USER user
+
+# Pre-bake embedding model weights into Docker image so runtime retrieval requires zero network downloads
+RUN python -c "from sentence_transformers import SentenceTransformer; SentenceTransformer('sentence-transformers/all-MiniLM-L6-v2')"
 
 EXPOSE 7860
 EXPOSE 8000
