@@ -5,6 +5,8 @@ import math
 import re
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Set, Union
+
+from app.core.config import get_settings
 from app.core.interfaces import BaseLexicalIndex
 from app.core.schemas import DocumentChunk, DocumentMetadata, SearchResult
 
