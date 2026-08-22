@@ -24,12 +24,16 @@ class SQLiteFTSIndex:
     def _get_connection(self) -> sqlite3.Connection:
         """Create or return optimized SQLite connection with WAL mode and memory-mapping."""
         if self._cached_conn is None:
-            conn = sqlite3.connect(str(self.db_path), check_same_thread=False, timeout=60.0)
-            conn.execute("PRAGMA busy_timeout = 60000;")
+            settings = get_settings()
+            conn = sqlite3.connect(str(self.db_path), check_same_thread=False, timeout=5.0)
+            conn.execute("PRAGMA busy_timeout = 5000;")
             conn.execute("PRAGMA journal_mode = WAL;")
             conn.execute("PRAGMA synchronous = NORMAL;")
-            conn.execute("PRAGMA mmap_size = 268435456;")  # 256MB memory-mapped I/O
-            conn.execute("PRAGMA cache_size = -64000;")     # 64MB page cache
+            if not settings.is_cloud_mode:
+                conn.execute("PRAGMA mmap_size = 268435456;")  # 256MB memory-mapped I/O in LOCAL_FULL
+                conn.execute("PRAGMA cache_size = -64000;")     # 64MB page cache
+            else:
+                conn.execute("PRAGMA cache_size = -2000;")      # 2MB minimal cache in CLOUD mode
             conn.execute("PRAGMA temp_store = MEMORY;")
             conn.row_factory = sqlite3.Row
             self._cached_conn = conn

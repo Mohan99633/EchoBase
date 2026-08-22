@@ -166,6 +166,10 @@ class BM25Index(BaseLexicalIndex):
                     )
                 return results
 
+        settings = get_settings()
+        if settings.is_cloud_mode and not self.fts_index.db_path.exists():
+            return []
+
         # Fallback to high-performance disk-backed SQLite FTS5 partition or global search
         fts_hits = self.fts_index.search(query_text=query, language=target_lang, top_k=top_k)
         if fts_hits:
