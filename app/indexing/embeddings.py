@@ -100,6 +100,13 @@ class LocalSentenceEmbedder(BaseEmbedder):
 
         try:
             import importlib
+            import torch
+            try:
+                torch.set_num_threads(1)
+                torch.set_num_interop_threads(1)
+            except Exception:
+                pass
+
             st_module = importlib.import_module("sentence_transformers")
             SentenceTransformer = getattr(st_module, "SentenceTransformer")
 
@@ -129,12 +136,22 @@ class LocalSentenceEmbedder(BaseEmbedder):
         if isinstance(self._model, MockEmbedder):
             return [self._model._hash_to_vector(t) for t in texts]
 
-        embeddings = self._model.encode(
-            texts,
-            show_progress_bar=False,
-            normalize_embeddings=True,
-            convert_to_numpy=True,
-        )
+        try:
+            import torch
+            with torch.inference_mode():
+                embeddings = self._model.encode(
+                    texts,
+                    show_progress_bar=False,
+                    normalize_embeddings=True,
+                    convert_to_numpy=True,
+                )
+        except Exception:
+            embeddings = self._model.encode(
+                texts,
+                show_progress_bar=False,
+                normalize_embeddings=True,
+                convert_to_numpy=True,
+            )
         return embeddings.tolist()
 
     async def embed_query(self, text: str) -> List[float]:

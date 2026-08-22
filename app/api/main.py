@@ -1,5 +1,13 @@
 """EchoBase Main FastAPI Application Entrypoint."""
 
+import os
+
+# Configure low-memory single-thread environments for cloud containers (Render Free 512MB)
+os.environ.setdefault("OMP_NUM_THREADS", "1")
+os.environ.setdefault("MKL_NUM_THREADS", "1")
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
+os.environ.setdefault("TORCH_NUM_THREADS", "1")
+
 from contextlib import asynccontextmanager
 from pathlib import Path
 from fastapi import FastAPI, Request
@@ -12,21 +20,15 @@ from app.api.routers import system_router, rag_router, voice_router, ingestion_r
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """Application lifespan context manager for startup and shutdown hooks."""
+    """Application lifespan context manager for ultra-fast startup and low memory footprint on cloud containers."""
     settings = get_settings()
     settings.ensure_directories()
-    # Pre-warm pipeline components and indices on startup
+    # Configure PyTorch single-thread mode to minimize memory allocator buffers
     try:
-        from app.api.routers.rag import get_orchestrator
-        from app.core.schemas import QueryRequest
-        orchestrator = get_orchestrator(settings)
-        # Execute micro warmup queries to compile and cache vector search, lexical index, reranker, and guardrails
-        await orchestrator.query(QueryRequest(query="నమస్కారం", language="te", top_k=1))
-        await orchestrator.query(QueryRequest(query="What is the capital of India?", language="en", top_k=2))
-        await orchestrator.query(QueryRequest(query="భారతదేశ రాజధాని ఏమిటి?", language="te", top_k=2))
-    except Exception as e:
-        import logging
-        logging.getLogger(__name__).warning(f"Pipeline warmup note: {e}")
+        import torch
+        torch.set_num_threads(1)
+    except Exception:
+        pass
     yield
 
 

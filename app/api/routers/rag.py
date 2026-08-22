@@ -28,7 +28,14 @@ def get_orchestrator(settings: Settings = Depends(get_settings)) -> RAGOrchestra
         vector_store = QdrantVectorStore()
         bm25 = BM25Index()
 
-        reranker = MockReranker() if settings.ENVIRONMENT == "test" else LocalCrossEncoderReranker()
+        # In CLOUD mode on 512MB instances, use high-speed diversity & heuristic reranker; in LOCAL_FULL use CrossEncoder
+        if settings.ENVIRONMENT == "test" or (settings.is_cloud_mode and settings.RERANKER_MODEL_NAME == "mock"):
+            reranker = MockReranker()
+        elif settings.is_cloud_mode:
+            reranker = MockReranker()
+        else:
+            reranker = LocalCrossEncoderReranker()
+
         retrieval_svc = HybridRetrievalService(
             embedder=embedder,
             vector_store=vector_store,

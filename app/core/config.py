@@ -96,7 +96,7 @@ class Settings(BaseSettings):
     USE_IN_MEMORY_VECTOR_STORE: bool = False
     QDRANT_URL: Optional[str] = None
     QDRANT_API_KEY: Optional[str] = None
-    QDRANT_COLLECTION: str = "echobase_cloud_chunks"
+    QDRANT_COLLECTION: str = "echobase_cloud"
     QDRANT_TIMEOUT: float = 5.0
 
     # CORS Configuration for Production (e.g. Vercel frontend calling Render backend)

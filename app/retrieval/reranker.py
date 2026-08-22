@@ -135,7 +135,12 @@ class LocalCrossEncoderReranker(BaseReranker):
         self._load_model()
         if isinstance(self._model, MockReranker):
             return [1.0] * len(pairs)
-        raw_scores = self._model.predict(pairs, show_progress_bar=False)
+        try:
+            import torch
+            with torch.inference_mode():
+                raw_scores = self._model.predict(pairs, show_progress_bar=False)
+        except Exception:
+            raw_scores = self._model.predict(pairs, show_progress_bar=False)
         scores_arr = raw_scores if isinstance(raw_scores, np.ndarray) else np.array(raw_scores)
         # Apply sigmoid normalization to raw cross-encoder logits
         norm_scores = [_sigmoid(float(s)) for s in scores_arr]

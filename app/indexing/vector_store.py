@@ -108,14 +108,23 @@ class QdrantVectorStore(BaseVectorStore):
                 ),
             )
 
+        # Ensure keyword payload index exists for language filtering
+        try:
+            self._client.create_payload_index(
+                collection_name=self.collection_name,
+                field_name="language",
+                field_schema=models.PayloadSchemaType.KEYWORD,
+            )
+        except Exception:
+            pass
+
     async def insert(self, chunks: List[DocumentChunk]) -> int:
         """Insert or upsert document chunks with vector embeddings."""
         if not chunks:
             return 0
 
-        from qdrant_client.http import models
-
         client = self._get_client()
+        from qdrant_client.http import models
 
         # Check if vectors need computation
         missing_vecs = [c for c in chunks if c.vector is None or len(c.vector) == 0]
@@ -187,22 +196,43 @@ class QdrantVectorStore(BaseVectorStore):
             except Exception:
                 query_filter = None
 
-        # Handle different qdrant_client versions (search vs query_points)
+        # Handle different qdrant_client versions (search vs query_points) with filter fallback
+        hits = []
         try:
-            hits = client.search(
-                collection_name=self.collection_name,
-                query_vector=query_vector,
-                limit=top_k,
-                query_filter=query_filter,
-            )
-        except AttributeError:
-            response = client.query_points(
-                collection_name=self.collection_name,
-                query=query_vector,
-                limit=top_k,
-                query_filter=query_filter,
-            )
-            hits = response.points
+            if hasattr(client, "query_points"):
+                try:
+                    response = client.query_points(
+                        collection_name=self.collection_name,
+                        query=query_vector,
+                        limit=top_k,
+                        query_filter=query_filter,
+                    )
+                    hits = response.points
+                except Exception:
+                    # Fallback to query without filter if payload index is pending
+                    response = client.query_points(
+                        collection_name=self.collection_name,
+                        query=query_vector,
+                        limit=top_k,
+                    )
+                    hits = response.points
+            elif hasattr(client, "search"):
+                try:
+                    hits = client.search(
+                        collection_name=self.collection_name,
+                        query_vector=query_vector,
+                        limit=top_k,
+                        query_filter=query_filter,
+                    )
+                except Exception:
+                    hits = client.search(
+                        collection_name=self.collection_name,
+                        query_vector=query_vector,
+                        limit=top_k,
+                    )
+        except Exception as e:
+            logger.warning(f"Qdrant query execution note: {e}")
+            hits = []
 
         results: List[SearchResult] = []
         for rank, hit in enumerate(hits, start=1):
