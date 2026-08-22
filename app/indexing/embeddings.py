@@ -136,8 +136,13 @@ class LocalSentenceEmbedder(BaseEmbedder):
         if isinstance(self._model, MockEmbedder):
             return [self._model._hash_to_vector(t) for t in texts]
 
+        import gc
         try:
             import torch
+            try:
+                torch.set_num_threads(1)
+            except Exception:
+                pass
             with torch.inference_mode():
                 embeddings = self._model.encode(
                     texts,
@@ -152,7 +157,9 @@ class LocalSentenceEmbedder(BaseEmbedder):
                 normalize_embeddings=True,
                 convert_to_numpy=True,
             )
-        return embeddings.tolist()
+        result = embeddings.tolist()
+        gc.collect()
+        return result
 
     async def embed_query(self, text: str) -> List[float]:
         """Embed a single query string in a non-blocking thread with LRU caching."""
