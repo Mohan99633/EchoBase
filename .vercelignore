@@ -1,0 +1,24 @@
+# Vercel deployment ignore file (Static Frontend Only)
+.venv/
+.env
+.env.*
+.cache/
+.pytest_cache/
+app/
+models/
+data/
+benchmarks/
+docs/
+scratch/
+scripts/
+searxng/
+tests/
+Dockerfile
+docker-compose.yml
+requirements.txt
+pyproject.toml
+*.py
+*.log
+*.sqlite3
+*.bin
+*.gguf

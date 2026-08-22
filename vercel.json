@@ -1,6 +1,16 @@
 {
   "version": 2,
-  "public": true,
-  "cleanUrls": true,
-  "outputDirectory": "static"
+  "framework": null,
+  "builds": [
+    {
+      "src": "static/**",
+      "use": "@vercel/static"
+    }
+  ],
+  "routes": [
+    {
+      "src": "/(.*)",
+      "dest": "/static/$1"
+    }
+  ]
 }

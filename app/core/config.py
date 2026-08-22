@@ -100,7 +100,7 @@ class Settings(BaseSettings):
     QDRANT_TIMEOUT: float = 5.0
 
     # CORS Configuration for Production (e.g. Vercel frontend calling Render backend)
-    ALLOWED_ORIGINS: str = "http://localhost:3000,http://localhost:5173,http://localhost:8000,https://echobase.vercel.app"
+    ALLOWED_ORIGINS: str = "http://localhost:3000,http://localhost:5173,http://localhost:8000,https://echobase.vercel.app,https://echobase-jade.vercel.app"
 
     def get_allowed_origins(self) -> list[str]:
         """Parse comma-separated allowed origins for CORS middleware."""
