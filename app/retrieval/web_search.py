@@ -10,7 +10,7 @@ from typing import Any, Dict, List, Optional, Tuple
 import httpx
 from app.core.config import get_settings
 from app.core.schemas import DocumentMetadata, SearchResult, WebSearchResult
-from app.retrieval.reranker import LocalCrossEncoderReranker
+from app.retrieval.reranker import LocalCrossEncoderReranker, MockReranker
 
 logger = logging.getLogger(__name__)
 
@@ -88,7 +88,10 @@ class SearXNGWebRetriever:
 
     def _get_reranker(self):
         if self._reranker is None:
-            self._reranker = LocalCrossEncoderReranker()
+            if self.settings.is_cloud_mode:
+                self._reranker = MockReranker()
+            else:
+                self._reranker = LocalCrossEncoderReranker()
         return self._reranker
 
     def is_safe_url(self, url: str) -> bool:
