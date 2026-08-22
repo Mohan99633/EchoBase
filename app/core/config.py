@@ -19,7 +19,7 @@ class Settings(BaseSettings):
 
     # Application & Runtime Mode
     APP_NAME: str = "EchoBase"
-    APP_VERSION: str = "1.0.0"
+    APP_VERSION: str = "1.0.1"
     ENVIRONMENT: Literal["development", "staging", "production", "test"] = "production"
     MODE: Optional[str] = None  # Accepts "LOCAL_FULL" or "CLOUD" via MODE env var
     RUNTIME_MODE: Literal["LOCAL_FULL", "CLOUD", "CLOUD_FREE"] = "LOCAL_FULL"
