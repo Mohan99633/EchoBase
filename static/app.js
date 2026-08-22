@@ -5,7 +5,9 @@
 
 const API_BASE = (typeof window !== 'undefined' && window.ECHOBASE_API_BASE_URL)
   ? window.ECHOBASE_API_BASE_URL.replace(/\/$/, '')
-  : '';
+  : (typeof window !== 'undefined' && window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1' && !window.location.hostname.includes('onrender.com'))
+    ? 'https://echobase-wci0.onrender.com'
+    : '';
 
 const LANGUAGE_CONFIGS = {
   as: {
@@ -1301,7 +1303,7 @@ class EchoBaseApp {
 
   async fetchDatasetStats() {
     try {
-      const res = await fetch('/api/v1/ingest/stats');
+      const res = await fetch(`${API_BASE}/api/v1/ingest/stats`);
       if (!res.ok) return;
       const data = await res.json();
 
@@ -1370,7 +1372,7 @@ class EchoBaseApp {
     }
 
     try {
-      const res = await fetch('/api/v1/ingest/trigger', {
+      const res = await fetch(`${API_BASE}/api/v1/ingest/trigger`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
@@ -1394,7 +1396,7 @@ class EchoBaseApp {
 
     this.ingestPollInterval = setInterval(async () => {
       try {
-        const res = await fetch('/api/v1/ingest/status');
+        const res = await fetch(`${API_BASE}/api/v1/ingest/status`);
         if (!res.ok) return;
         const status = await res.json();
 
@@ -1442,7 +1444,7 @@ class EchoBaseApp {
 
   async fetchBenchmarkResults() {
     try {
-      const res = await fetch('/api/v1/eval/results');
+      const res = await fetch(`${API_BASE}/api/v1/eval/results`);
       if (!res.ok) return;
       const data = await res.json();
       this.renderBenchmarkTables(data);
@@ -1548,7 +1550,7 @@ class EchoBaseApp {
     }
 
     try {
-      const res = await fetch('/api/v1/eval/run', {
+      const res = await fetch(`${API_BASE}/api/v1/eval/run`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
@@ -1572,7 +1574,7 @@ class EchoBaseApp {
 
     this.evalPollInterval = setInterval(async () => {
       try {
-        const res = await fetch('/api/v1/eval/status');
+        const res = await fetch(`${API_BASE}/api/v1/eval/status`);
         if (!res.ok) return;
         const status = await res.json();
 
