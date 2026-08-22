@@ -48,6 +48,12 @@ def get_orchestrator(settings: Settings = Depends(get_settings)) -> RAGOrchestra
             generator = GeminiLLMGenerator()
         elif settings.LLM_PROVIDER == "mock":
             generator = MockLLMGenerator()
+        elif settings.is_cloud_mode:
+            if settings.GEMINI_API_KEY or settings.LLM_API_KEY:
+                from app.llm.gemini_generator import GeminiLLMGenerator
+                generator = GeminiLLMGenerator()
+            else:
+                generator = MockLLMGenerator()
         else:
             generator = LocalLLMGenerator()
 
