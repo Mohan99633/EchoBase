@@ -102,7 +102,7 @@ class LocalCrossEncoderReranker(BaseReranker):
             self._model = LocalCrossEncoderReranker._model_cache[cache_key]
             return
 
-        if self.model_name.startswith("mock"):
+        if self.model_name.startswith("mock") or self.settings.is_cloud_mode or self.settings.ENVIRONMENT == "test":
             fallback = MockReranker(max_per_doc=self.max_per_doc)
             LocalCrossEncoderReranker._model_cache[cache_key] = fallback
             self._model = fallback

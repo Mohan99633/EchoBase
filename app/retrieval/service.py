@@ -13,7 +13,7 @@ from app.indexing.vector_store import QdrantVectorStore
 from app.retrieval.confidence_gate import RetrievalConfidenceGate
 from app.retrieval.hybrid import HybridRetriever
 from app.retrieval.query_classifier import QueryClassifier
-from app.retrieval.reranker import LocalCrossEncoderReranker
+from app.retrieval.reranker import LocalCrossEncoderReranker, MockReranker
 from app.retrieval.voice_normalizer import VoiceQueryNormalizer
 from app.retrieval.web_search import SearXNGWebRetriever
 
@@ -51,7 +51,12 @@ class HybridRetrievalService:
                 language_boost_factor=self.settings.LANGUAGE_BOOST_FACTOR,
             )
 
-        self.reranker = reranker or LocalCrossEncoderReranker()
+        if reranker is not None:
+            self.reranker = reranker
+        elif self.settings.is_cloud_mode or self.settings.ENVIRONMENT == "test":
+            self.reranker = MockReranker()
+        else:
+            self.reranker = LocalCrossEncoderReranker()
         self.confidence_gate = confidence_gate or RetrievalConfidenceGate()
         self.web_retriever = web_retriever or SearXNGWebRetriever()
 
