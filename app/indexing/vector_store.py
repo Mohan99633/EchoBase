@@ -3,7 +3,7 @@
 import asyncio
 import logging
 import uuid
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Set
 from app.core.config import get_settings
 from app.core.interfaces import BaseVectorStore
 from app.core.schemas import DocumentChunk, DocumentMetadata, SearchResult
@@ -31,6 +31,7 @@ class QdrantVectorStore(BaseVectorStore):
         self._client = None
 
     _client_cache: Dict[str, Any] = {}
+    _verified_collections: Set[str] = set()
 
     def _get_client(self):
         """Initialize Qdrant client based on configuration with singleton caching per path."""
@@ -40,7 +41,11 @@ class QdrantVectorStore(BaseVectorStore):
         from qdrant_client import QdrantClient
         from qdrant_client.http import models
 
-        cache_key = "memory" if self.in_memory else (self.path or str(self.settings.INDEX_DIR / "qdrant"))
+        cache_key = (
+            "memory"
+            if self.in_memory
+            else (self.settings.QDRANT_URL or self.url or self.path or str(self.settings.INDEX_DIR / "qdrant"))
+        )
         if cache_key in QdrantVectorStore._client_cache:
             self._client = QdrantVectorStore._client_cache[cache_key]
             self._ensure_collection()
@@ -90,33 +95,37 @@ class QdrantVectorStore(BaseVectorStore):
 
     def _ensure_collection(self) -> None:
         """Create collection with Cosine similarity if it does not already exist."""
+        if self.collection_name in QdrantVectorStore._verified_collections:
+            return
         from qdrant_client.http import models
 
-        collections = [c.name for c in self._client.get_collections().collections]
-        if self.collection_name not in collections:
-            logger.info(f"Creating Qdrant collection '{self.collection_name}' (dim: {self.dimension}, distance: Cosine)...")
-            self._client.create_collection(
-                collection_name=self.collection_name,
-                vectors_config=models.VectorParams(
-                    size=self.dimension,
-                    distance=models.Distance.COSINE,
-                ),
-                hnsw_config=models.HnswConfigDiff(
-                    m=16,
-                    ef_construct=100,
-                    full_scan_threshold=10000,
-                ),
-            )
-
-        # Ensure keyword payload index exists for language filtering
         try:
-            self._client.create_payload_index(
-                collection_name=self.collection_name,
-                field_name="language",
-                field_schema=models.PayloadSchemaType.KEYWORD,
-            )
-        except Exception:
-            pass
+            collections = [c.name for c in self._client.get_collections().collections]
+            if self.collection_name not in collections:
+                logger.info(f"Creating Qdrant collection '{self.collection_name}' (dim: {self.dimension}, distance: Cosine)...")
+                self._client.create_collection(
+                    collection_name=self.collection_name,
+                    vectors_config=models.VectorParams(
+                        size=self.dimension,
+                        distance=models.Distance.COSINE,
+                    ),
+                    hnsw_config=models.HnswConfigDiff(
+                        m=16,
+                        ef_construct=100,
+                    ),
+                )
+            QdrantVectorStore._verified_collections.add(self.collection_name)
+            # Ensure keyword payload index exists for language filtering
+            try:
+                self._client.create_payload_index(
+                    collection_name=self.collection_name,
+                    field_name="language",
+                    field_schema=models.PayloadSchemaType.KEYWORD,
+                )
+            except Exception:
+                pass
+        except Exception as e:
+            logger.warning(f"Collection check note: {e}")
 
     async def insert(self, chunks: List[DocumentChunk]) -> int:
         """Insert or upsert document chunks with vector embeddings."""
