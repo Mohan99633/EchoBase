@@ -27,8 +27,18 @@ async def lifespan(app: FastAPI):
     try:
         import torch
         torch.set_num_threads(1)
+        torch.set_num_interop_threads(1)
     except Exception:
         pass
+
+    # Pre-warm lightweight embedding model from local disk cache (< 1s, ~120 MB RAM)
+    try:
+        from app.indexing.embeddings import LocalSentenceEmbedder
+        embedder = LocalSentenceEmbedder()
+        embedder._sync_encode(["warmup"])
+    except Exception as e:
+        logger.warning(f"Embedder warmup note: {e}")
+
     yield
 
 
