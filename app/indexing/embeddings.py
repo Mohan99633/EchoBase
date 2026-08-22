@@ -111,7 +111,10 @@ class LocalSentenceEmbedder(BaseEmbedder):
             SentenceTransformer = getattr(st_module, "SentenceTransformer")
 
             logger.info(f"Loading embedding model '{self.model_name}' on device '{self.device}'...")
-            model = SentenceTransformer(self.model_name, device=self.device)
+            try:
+                model = SentenceTransformer(self.model_name, device=self.device, local_files_only=True)
+            except Exception:
+                model = SentenceTransformer(self.model_name, device=self.device)
             dim_func = getattr(model, "get_embedding_dimension", None) or getattr(model, "get_sentence_embedding_dimension", None)
             if callable(dim_func):
                 d = dim_func()
