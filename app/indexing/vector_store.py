@@ -1,6 +1,7 @@
 """EchoBase Qdrant Vector Store Implementation."""
 
 import asyncio
+import atexit
 import logging
 import uuid
 from typing import Any, Dict, List, Optional
@@ -72,6 +73,7 @@ class QdrantVectorStore(BaseVectorStore):
                     logger.warning(f"Could not open local Qdrant disk ({e}). Falling back to in-memory instance.")
                     client = QdrantClient(":memory:")
 
+        atexit.register(client.close)
         QdrantVectorStore._client_cache[cache_key] = client
         self._client = client
         self._ensure_collection()
@@ -229,47 +231,6 @@ class QdrantVectorStore(BaseVectorStore):
         """Execute approximate nearest neighbors search against Qdrant index asynchronously in thread executor."""
         loop = asyncio.get_running_loop()
         return await loop.run_in_executor(None, self._sync_search, query_vector, top_k, language)
-
-        # Fallback to global vector search across all chunks if filtered returned empty
-        if not results and language:
-            try:
-                hits = client.search(
-                    collection_name=self.collection_name,
-                    query_vector=query_vector,
-                    limit=top_k,
-                    query_filter=None,
-                )
-            except AttributeError:
-                response = client.query_points(
-                    collection_name=self.collection_name,
-                    query=query_vector,
-                    limit=top_k,
-                    query_filter=None,
-                )
-                hits = response.points
-
-            for rank, hit in enumerate(hits, start=1):
-                payload = hit.payload or {}
-                meta = DocumentMetadata(
-                    doc_id=payload.get("doc_id", ""),
-                    chunk_index=payload.get("chunk_index", 0),
-                    language=payload.get("language", "hi"),
-                    source=payload.get("source", "ai4bharat/msmarco-xi"),
-                    title=payload.get("title"),
-                    extra=payload.get("extra", {}),
-                )
-                results.append(
-                    SearchResult(
-                        id=payload.get("id", str(hit.id)),
-                        text=payload.get("text", ""),
-                        score=round(float(hit.score), 4),
-                        rank=rank,
-                        source="dense",
-                        metadata=meta,
-                    )
-                )
-
-        return results
 
     async def count(self) -> int:
         """Count total vectors in collection."""

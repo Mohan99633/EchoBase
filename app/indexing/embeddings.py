@@ -3,6 +3,7 @@
 import asyncio
 import hashlib
 import logging
+from functools import lru_cache
 from typing import Any, Dict, List, Optional
 import numpy as np
 
@@ -10,6 +11,13 @@ from app.core.config import get_settings
 from app.core.interfaces import BaseEmbedder
 
 logger = logging.getLogger(__name__)
+
+@lru_cache(maxsize=2048)
+def _mock_token_vector(token: str, dimension: int) -> np.ndarray:
+    seed = int.from_bytes(hashlib.md5(token.encode("utf-8")).digest()[:4], "big")
+    vector = np.random.RandomState(seed).randn(dimension).astype(np.float32)
+    vector.setflags(write=False)
+    return vector
 
 
 class MockEmbedder(BaseEmbedder):
@@ -38,10 +46,7 @@ class MockEmbedder(BaseEmbedder):
             if len(token) >= 5:
                 sub_tokens.append(token[:4])
             for st in sub_tokens:
-                h = int.from_bytes(hashlib.md5(st.encode("utf-8")).digest()[:4], "big")
-                rng = np.random.RandomState(h)
-                token_vec = rng.randn(self._dimension).astype(np.float32)
-                vec += token_vec
+                vec += _mock_token_vector(st, self._dimension)
 
         norm = np.linalg.norm(vec)
         if norm > 0:

@@ -168,10 +168,10 @@ class BM25Index(BaseLexicalIndex):
 
         # Fallback to high-performance disk-backed SQLite FTS5 partition or global search
         fts_hits = self.fts_index.search(query_text=query, language=target_lang, top_k=top_k)
-        if fts_hits:
+        if fts_hits or (language and language != "all"):
             return fts_hits
 
-        # Final global search across all SQLite FTS partitions
+        # Preserve the default-language preference for unscoped queries.
         return self.fts_index.search_all_partitions(query_text=query, top_k=top_k)
 
     async def save(self, filepath: Union[str, Path]) -> None:

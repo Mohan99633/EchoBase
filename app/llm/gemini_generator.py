@@ -1,4 +1,3 @@
-import google.generativeai as genai
 from typing import AsyncIterator, Optional
 import time
 import logging
@@ -13,6 +12,9 @@ class GeminiLLMGenerator(BaseLLMGenerator):
     """LLM Generator using Google's Gemini API."""
     
     def __init__(self):
+        import google.generativeai as genai
+
+        self._sdk = genai
         self.settings = get_settings()
         if not self.settings.GEMINI_API_KEY:
             logger.warning("GEMINI_API_KEY is not set. Gemini generation may fail.")
@@ -25,8 +27,8 @@ class GeminiLLMGenerator(BaseLLMGenerator):
         t0 = time.perf_counter()
         
         try:
-            model = genai.GenerativeModel(self.model_name)
-            generation_config = genai.types.GenerationConfig(
+            model = self._sdk.GenerativeModel(self.model_name)
+            generation_config = self._sdk.types.GenerationConfig(
                 max_output_tokens=max_tokens,
                 temperature=temperature,
             )
@@ -56,8 +58,8 @@ class GeminiLLMGenerator(BaseLLMGenerator):
             return await fallback.generate(prompt, max_tokens, temperature)
 
     async def generate_stream(self, prompt: str, max_tokens: int = 256, temperature: float = 0.0) -> AsyncIterator[str]:
-        model = genai.GenerativeModel(self.model_name)
-        generation_config = genai.types.GenerationConfig(
+        model = self._sdk.GenerativeModel(self.model_name)
+        generation_config = self._sdk.types.GenerationConfig(
             max_output_tokens=max_tokens,
             temperature=temperature,
         )

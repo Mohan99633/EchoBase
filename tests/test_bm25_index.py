@@ -4,6 +4,26 @@ from pathlib import Path
 import pytest
 from app.core.schemas import DocumentChunk, DocumentMetadata
 from app.indexing.bm25_index import BM25Index
+from app.indexing.sqlite_fts import SQLiteFTSIndex
+
+
+@pytest.mark.asyncio
+async def test_bm25_disk_miss_preserves_explicit_language(tmp_path):
+    bm25 = BM25Index()
+    db_path = tmp_path / "fts.db"
+    bm25._fts_index = SQLiteFTSIndex(db_path)
+    assert await bm25.search("बुद्धिमत्ता", language="hi") == []
+
+    writer = SQLiteFTSIndex(db_path)
+    writer.insert_chunks_batch(
+        [{"doc_id": "hi-1", "text": "कृत्रिम बुद्धिमत्ता", "language": "hi"}]
+    )
+
+    hits = await bm25.search("बुद्धिमत्ता", language="hi")
+    assert [hit.id for hit in hits] == ["hi-1"]
+    assert await bm25.search("बुद्धिमत्ता", language="mr") == []
+    hits = await bm25.search("बुद्धिमत्ता", language="all")
+    assert [hit.id for hit in hits] == ["hi-1"]
 
 
 @pytest.fixture

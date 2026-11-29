@@ -220,6 +220,21 @@ const LANGUAGE_CONFIGS = {
   },
 };
 
+function escapeHtml(value) {
+  return String(value ?? '').replace(/[&<>"']/g, char => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  })[char]);
+}
+
+function webLink(value) {
+  try {
+    const url = new URL(value);
+    return ['http:', 'https:'].includes(url.protocol) ? url.href : '';
+  } catch {
+    return '';
+  }
+}
+
 class EchoBaseApp {
   constructor() {
     this.state = 'READY'; // READY | LISTENING | PROCESSING | ANSWERING
@@ -316,6 +331,7 @@ class EchoBaseApp {
 
     // Floating Composer
     this.composerMicBtn = document.getElementById('composerMicBtn');
+    this.composerForm = document.getElementById('composerForm');
     this.composerInput = document.getElementById('composerInput');
     this.composerSendBtn = document.getElementById('composerSendBtn');
 
@@ -329,9 +345,9 @@ class EchoBaseApp {
     this.composerMicBtn.addEventListener('click', () => this.toggleRecording());
 
     // Text Submission
-    this.composerSendBtn.addEventListener('click', () => this.handleTextSubmit());
-    this.composerInput.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') this.handleTextSubmit();
+    this.composerForm.addEventListener('submit', (event) => {
+      event.preventDefault();
+      this.handleTextSubmit();
     });
 
     // Language Change
@@ -340,16 +356,26 @@ class EchoBaseApp {
     });
 
     // Sidebar & Navigation
-    this.sidebarToggleBtn.addEventListener('click', () => {
-      this.sidebar.classList.toggle('open');
-      this.sidebar.classList.toggle('collapsed');
-    });
+    const mobile = window.matchMedia('(max-width: 768px)');
+    const syncSidebar = () => {
+      const expanded = mobile.matches
+        ? this.sidebar.classList.contains('open')
+        : !this.sidebar.classList.contains('collapsed');
+      this.sidebarToggleBtn.setAttribute('aria-expanded', String(expanded));
+    };
+    syncSidebar();
+    mobile.addEventListener('change', syncSidebar);
 
-    if (this.closeSidebarBtn) {
-      this.closeSidebarBtn.addEventListener('click', () => {
-        this.sidebar.classList.remove('open');
-      });
-    }
+    this.sidebarToggleBtn.addEventListener('click', () => {
+      this.sidebar.classList.toggle(mobile.matches ? 'open' : 'collapsed');
+      syncSidebar();
+    });
+    this.closeSidebarBtn.addEventListener('click', () => {
+      this.sidebar.classList.remove('open');
+      if (!mobile.matches) this.sidebar.classList.add('collapsed');
+      syncSidebar();
+      this.sidebarToggleBtn.focus();
+    });
 
     if (this.newChatBtn) {
       this.newChatBtn.addEventListener('click', () => this.createNewSession());
@@ -407,8 +433,6 @@ class EchoBaseApp {
       }
     });
 
-    // Initial stats fetch
-    this.fetchDatasetStats();
   }
 
   updateLanguageUI(langKey) {
@@ -443,7 +467,7 @@ class EchoBaseApp {
     const height = this.waveformCanvas.height;
 
     ctx.clearRect(0, 0, width, height);
-    ctx.strokeStyle = 'rgba(6, 182, 212, 0.25)';
+    ctx.strokeStyle = 'rgba(250, 161, 131, 0.32)';
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(0, height / 2);
@@ -548,20 +572,23 @@ class EchoBaseApp {
     const ctx = this.canvasCtx;
     const width = this.waveformCanvas.width;
     const height = this.waveformCanvas.height;
-    const bufferLength = this.analyser.frequencyBinCount;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+    const bufferLength = this.analyser.fftSize;
     const dataArray = new Uint8Array(bufferLength);
 
-    const render = () => {
+    let lastDraw = -Infinity;
+    const render = (timestamp) => {
       if (this.state !== 'LISTENING') return;
       this.animationFrameId = requestAnimationFrame(render);
+      if (timestamp - lastDraw < 30) return;
+      lastDraw = timestamp;
 
       this.analyser.getByteTimeDomainData(dataArray);
       ctx.clearRect(0, 0, width, height);
 
       ctx.lineWidth = 2.5;
       ctx.strokeStyle = '#ef4444';
-      ctx.shadowBlur = 10;
-      ctx.shadowColor = 'rgba(239, 68, 68, 0.6)';
       ctx.beginPath();
 
       const sliceWidth = (width * 1.0) / bufferLength;
@@ -583,7 +610,7 @@ class EchoBaseApp {
       ctx.stroke();
     };
 
-    render();
+    this.animationFrameId = requestAnimationFrame(render);
   }
 
   stopRecording() {
@@ -656,6 +683,7 @@ class EchoBaseApp {
   }
 
   async handleTextSubmit() {
+    if (this.composerSendBtn.disabled) return;
     if (this.state === 'LISTENING') {
       this.stopRecording();
     }
@@ -663,6 +691,7 @@ class EchoBaseApp {
     const query = this.composerInput.value.trim();
     if (!query) return;
 
+    this.composerSendBtn.disabled = true;
     this.composerInput.value = '';
     this.showConversationStage();
     const loadingCard = this.appendLoadingCard('Thinking...');
@@ -682,11 +711,11 @@ class EchoBaseApp {
       if (!response.ok) throw new Error(`Query error: ${response.statusText}`);
       const data = await response.json();
 
-      this.replaceLoadingWithAnswer(loadingCard, query, data);
-      this.setState('READY');
+      if (loadingCard.isConnected) this.replaceLoadingWithAnswer(loadingCard, query, data);
     } catch (err) {
-      this.replaceLoadingWithError(loadingCard, err.message);
-      this.setState('READY');
+      if (loadingCard.isConnected) this.replaceLoadingWithError(loadingCard, err.message);
+    } finally {
+      this.composerSendBtn.disabled = false;
     }
   }
 
@@ -702,7 +731,7 @@ class EchoBaseApp {
     this.messagesContainer.innerHTML = '';
     this.conversationStream.classList.add('hidden');
     this.heroStage.classList.remove('hidden');
-    this.headerLatencyText.textContent = 'Ready';
+    if (this.headerLatencyText) this.headerLatencyText.textContent = 'Ready';
     this.updateActiveTopicsUI([]);
   }
 
@@ -733,11 +762,11 @@ class EchoBaseApp {
       <div class="message-header">
         <span class="sender-tag">You said</span>
       </div>
-      <p class="message-text">"${userQuery}"</p>
+      <p class="message-text">"${escapeHtml(userQuery)}"</p>
       ${isRewritten ? `
         <div class="context-linked-badge" title="Resolved antecedent entity from conversation context">
           <span>🔄 Context Linked:</span>
-          <span>"${ragData.rewritten_query}"</span>
+          <span>"${escapeHtml(ragData.rewritten_query)}"</span>
         </div>
       ` : ''}
     `;
@@ -795,7 +824,7 @@ class EchoBaseApp {
       <div class="message-header">
         <span class="sender-tag">EchoBase</span>
       </div>
-      <div class="message-text markdown-body">${window.marked ? window.marked.parse(ragData.answer) : ragData.answer}</div>
+      <div class="message-text answer-text">${escapeHtml(ragData.answer)}</div>
       
       ${isGrounded ? `
         <div class="grounding-status">
@@ -841,7 +870,7 @@ class EchoBaseApp {
           <div class="action-dropdown hidden">
             ${hasSources ? `
             <button class="dropdown-item-btn view-sources-item" data-toggle="sources">
-              <span>📄</span> <span>View Sources (${domainSummary})</span>
+              <span>📄</span> <span>View Sources (${escapeHtml(domainSummary)})</span>
             </button>
             ` : ''}
             <button class="dropdown-item-btn view-diagnostics-item">
@@ -860,21 +889,21 @@ class EchoBaseApp {
       ${hasSources ? `
         <div class="sources-drawer hidden">
           <div class="sources-drawer-header">
-            <span class="sources-drawer-title">📄 Evidence Sources (${domainSummary})</span>
+            <span class="sources-drawer-title">📄 Evidence Sources (${escapeHtml(domainSummary)})</span>
             <button class="sources-drawer-close-btn" title="Close Sources">✕</button>
           </div>
           ${chunks.map((c, i) => {
-            const url = (c.metadata && c.metadata.extra && c.metadata.extra.url) || '';
+            const url = webLink(c.metadata?.extra?.url);
             const domain = (c.metadata && c.metadata.extra && c.metadata.extra.domain) || '';
             const isWeb = c.source === 'web' || url.length > 0;
             const title = (c.metadata && c.metadata.title) || (isWeb ? domain : `Knowledge Passage 0${i + 1}`);
             return `
             <div class="source-card ${isWeb ? 'web-source-card' : ''}">
               <div class="source-card-header">
-                <span>${isWeb ? '🌐 ' : '📄 '}${title}</span>
-                ${url ? `<a href="${url}" target="_blank" rel="noopener noreferrer" class="source-link">🔗 View link</a>` : ''}
+                <span>${isWeb ? '🌐 ' : '📄 '}${escapeHtml(title)}</span>
+                ${url ? `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" class="source-link">🔗 View link</a>` : ''}
               </div>
-              <p class="source-card-text">${c.text}</p>
+              <p class="source-card-text">${escapeHtml(c.text)}</p>
             </div>
           `;}).join('')}
         </div>
@@ -1085,12 +1114,7 @@ class EchoBaseApp {
 
       this.recentList.innerHTML = '';
       if (!sessions || sessions.length === 0) {
-        this.recentList.innerHTML = `
-          <div class="recent-item ${!this.currentSessionId ? 'active' : ''}" data-session-id="new">
-            <span class="item-icon">💬</span>
-            <span class="item-title">New Knowledge Session</span>
-          </div>
-        `;
+        this.recentList.innerHTML = '<p class="recent-empty">No conversations yet</p>';
         return;
       }
 
@@ -1103,7 +1127,7 @@ class EchoBaseApp {
         item.innerHTML = `
           <div class="recent-item-main">
             <span class="item-icon">💬</span>
-            <span class="item-title" title="${sess.title}">${sess.title}</span>
+            <span class="item-title" title="${escapeHtml(sess.title)}">${escapeHtml(sess.title)}</span>
           </div>
           <span class="session-turn-pill">${sess.turns_count} turns</span>
           <button class="delete-session-btn" title="Delete conversation" aria-label="Delete Session">✕</button>
@@ -1171,11 +1195,11 @@ class EchoBaseApp {
           <div class="message-header">
             <span class="sender-tag">You said</span>
           </div>
-          <p class="message-text">"${turn.query}"</p>
+          <p class="message-text">"${escapeHtml(turn.query)}"</p>
           ${isRewritten ? `
             <div class="context-linked-badge">
               <span>🔄 Context Linked:</span>
-              <span>"${turn.rewritten_query}"</span>
+              <span>"${escapeHtml(turn.rewritten_query)}"</span>
             </div>
           ` : ''}
         `;
@@ -1189,7 +1213,7 @@ class EchoBaseApp {
             <div class="message-header">
               <span class="sender-tag">EchoBase</span>
             </div>
-            <div class="message-text markdown-body">${window.marked ? window.marked.parse(turn.answer) : turn.answer}</div>
+            <div class="message-text answer-text">${escapeHtml(turn.answer)}</div>
             <div class="message-action-bar">
               <button class="action-icon-btn copy-btn" title="Copy answer" aria-label="Copy">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -1256,7 +1280,7 @@ class EchoBaseApp {
       <div class="message-header">
         <span class="sender-tag" style="color: #ef4444;">Error</span>
       </div>
-      <p class="message-text" style="color: #fca5a5;">I couldn't retrieve an answer right now (${errorMsg}). Please try again.</p>
+      <p class="message-text" style="color: #fca5a5;">I couldn't retrieve an answer right now (${escapeHtml(errorMsg)}). Please try again.</p>
     `;
   }
 

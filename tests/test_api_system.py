@@ -62,11 +62,14 @@ async def test_system_config_endpoint():
 
 
 @pytest.mark.asyncio
-async def test_rag_placeholder_endpoint():
-    """Verify POST /api/v1/rag/query executes and returns 200 in Phase 6."""
+async def test_rag_query_without_evidence():
+    """An unsupported query should return a controlled no-result response."""
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as client:
-        response = await client.post("/api/v1/rag/query", json={"query": "परीक्षण"})
+        response = await client.post(
+            "/api/v1/rag/query", json={"query": "परीक्षण", "language": "hi"}
+        )
         assert response.status_code == 200
         data = response.json()
-        assert data["status"] == "success"
+        assert data["status"] == "no_result"
+        assert data["grounding"]["is_grounded"] is False

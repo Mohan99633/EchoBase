@@ -266,10 +266,10 @@ class SQLiteFTSIndex:
             "as", "bn", "en", "gu", "hi", "kn", "ml", "mr", "ne", "or", "pa", "sa", "ta", "te", "ur"
         ]
 
-        active_tables = []
-        for lang in ALL_LANGUAGES:
-            if self.has_partition(lang):
-                active_tables.append((self._get_table_name(lang), lang))
+        partition_counts = self.get_partition_stats()
+        active_tables = [
+            self._get_table_name(lang) for lang in ALL_LANGUAGES if partition_counts.get(lang, 0) > 0
+        ]
 
         if not active_tables:
             return []
@@ -278,7 +278,7 @@ class SQLiteFTSIndex:
         try:
             with self._get_connection() as conn:
                 cursor = conn.cursor()
-                for table_name, lang in active_tables:
+                for table_name in active_tables:
                     where_clause = f"{table_name} MATCH ?"
                     params: List[Any] = [sanitized_query]
                     if selected_only:
@@ -327,17 +327,17 @@ class SQLiteFTSIndex:
         return top_results
 
     def has_partition(self, language: str) -> bool:
-        """Check if partition exists in language metadata cache."""
-        if not hasattr(self, "_known_partitions"):
-            self._known_partitions = set()
-            try:
-                with self._get_connection() as conn:
-                    cursor = conn.cursor()
-                    cursor.execute("SELECT language FROM language_partitions WHERE chunk_count > 0;")
-                    self._known_partitions = {row["language"] for row in cursor.fetchall()}
-            except Exception:
-                pass
-        return language in self._known_partitions
+        """Check the current catalog, including writes from other connections."""
+        try:
+            with self._get_connection() as conn:
+                row = conn.execute(
+                    "SELECT 1 FROM language_partitions WHERE language = ? AND chunk_count > 0",
+                    (language,),
+                ).fetchone()
+        except sqlite3.Error as exc:
+            logger.warning("Could not read SQLite FTS partition %s: %s", language, exc)
+            return False
+        return row is not None
 
     def get_partition_stats(self) -> Dict[str, int]:
         """Return accurate chunk counts across all indexed language partitions."""

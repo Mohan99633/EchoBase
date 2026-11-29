@@ -25,7 +25,7 @@ async def test_ui_static_css_serving():
         response = await client.get("/static/style.css")
         assert response.status_code == 200
         assert "text/css" in response.headers["content-type"]
-        assert "--accent-cyan" in response.text
+        assert "--accent-peach" in response.text
 
 
 @pytest.mark.asyncio

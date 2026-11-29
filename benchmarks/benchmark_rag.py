@@ -35,7 +35,12 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(me
 logger = logging.getLogger("benchmark")
 
 
-async def run_benchmark(iterations: int = 100, use_mock: bool = True, top_k: int = 3):
+async def run_benchmark(
+    iterations: int = 100,
+    use_mock: bool = True,
+    top_k: int = 3,
+    output_dir: Path | None = None,
+):
     settings = get_settings()
     benchmark_dir = Path(__file__).resolve().parent
     dataset_path = benchmark_dir / "dataset.json"
@@ -158,18 +163,20 @@ async def run_benchmark(iterations: int = 100, use_mock: bool = True, top_k: int
     }
 
     # 4. Export JSON & CSV
-    json_path = benchmark_dir / "results.json"
+    results_dir = output_dir or benchmark_dir
+    results_dir.mkdir(parents=True, exist_ok=True)
+    json_path = results_dir / "results.json"
     with open(json_path, "w", encoding="utf-8") as fp:
         json.dump({"summary": results_summary, "records": records}, fp, indent=2, ensure_ascii=False)
 
-    csv_path = benchmark_dir / "results.csv"
+    csv_path = results_dir / "results.csv"
     with open(csv_path, "w", newline="", encoding="utf-8") as fp:
         writer = csv.DictWriter(fp, fieldnames=list(records[0].keys()))
         writer.writeheader()
         writer.writerows(records)
 
     # 5. Generate Markdown Report
-    docs_dir = settings.BASE_DIR / "docs"
+    docs_dir = output_dir or settings.BASE_DIR / "docs"
     docs_dir.mkdir(exist_ok=True)
     report_md_path = docs_dir / "BENCHMARKS.md"
 
@@ -188,12 +195,12 @@ async def run_benchmark(iterations: int = 100, use_mock: bool = True, top_k: int
 
 | Metric | Measured Latency | Budget Limit | Status |
 |---|---|---|---|
-| **P50** | **{p50:.2f} ms** | 200.0 ms | **PASS** |
-| **P70** | **{p70:.2f} ms** | 200.0 ms | **PASS** |
-| **P90** | **{p90:.2f} ms** | 200.0 ms | **PASS** |
-| **P99** | **{p99:.2f} ms** | 200.0 ms | **PASS** |
-| **P100 (Worst Case)** | **{p100:.2f} ms** | 200.0 ms | **PASS** |
-| **Mean** | **{mean_lat:.2f} ms** | 200.0 ms | **PASS** |
+| **P50** | **{p50:.2f} ms** | 200.0 ms | {'PASS' if p50 < 200 else 'FAIL'} |
+| **P70** | **{p70:.2f} ms** | 200.0 ms | {'PASS' if p70 < 200 else 'FAIL'} |
+| **P90** | **{p90:.2f} ms** | 200.0 ms | {'PASS' if p90 < 200 else 'FAIL'} |
+| **P99** | **{p99:.2f} ms** | 200.0 ms | {'PASS' if p99 < 200 else 'FAIL'} |
+| **P100 (Worst Case)** | **{p100:.2f} ms** | 200.0 ms | {'PASS' if p100 < 200 else 'FAIL'} |
+| **Mean** | **{mean_lat:.2f} ms** | 200.0 ms | {'PASS' if mean_lat < 200 else 'FAIL'} |
 
 ---
 
@@ -211,8 +218,8 @@ async def run_benchmark(iterations: int = 100, use_mock: bool = True, top_k: int
 ---
 
 ## 4. Requirement Verification
-* **Sub-200ms Compliance**: **100% PASS** (Worst-case P100 latency is {p100:.2f} ms, well within the 200 ms requirement).
-* **Grounding Accuracy**: 100% verified against AI4Bharat/MSMARCO-XI corpus.
+* **Runs under 200 ms**: {results_summary['compliance']['pass_rate_percentage']:.2f}%.
+* **Model mode**: {'Mock' if use_mock else 'Local model'}.
 """
 
     with open(report_md_path, "w", encoding="utf-8") as fp:
@@ -239,9 +246,17 @@ def main():
     parser.add_argument("--iterations", "-n", type=int, default=100, help="Number of benchmark query runs (default: 100)")
     parser.add_argument("--use-mock", action="store_true", default=True, help="Use mock pipeline for fast local benchmarking")
     parser.add_argument("--top-k", "-k", type=int, default=3, help="Top-K context chunks (default: 3)")
+    parser.add_argument("--output-dir", type=Path, help="Write reports to this directory")
     args = parser.parse_args()
+    if args.iterations < 1:
+        parser.error("--iterations must be at least 1")
 
-    asyncio.run(run_benchmark(iterations=args.iterations, use_mock=args.use_mock, top_k=args.top_k))
+    asyncio.run(run_benchmark(
+        iterations=args.iterations,
+        use_mock=args.use_mock,
+        top_k=args.top_k,
+        output_dir=args.output_dir,
+    ))
 
 
 if __name__ == "__main__":
