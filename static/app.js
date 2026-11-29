@@ -237,7 +237,7 @@ function webLink(value) {
 
 class EchoBaseApp {
   constructor() {
-    this.state = 'READY'; // READY | LISTENING | PROCESSING | ANSWERING
+    this.state = 'READY';
     this.audioContext = null;
     this.analyser = null;
     this.mediaRecorder = null;
@@ -331,6 +331,7 @@ class EchoBaseApp {
 
     // Floating Composer
     this.composerMicBtn = document.getElementById('composerMicBtn');
+    this.composerStatus = document.getElementById('composerStatus');
     this.composerForm = document.getElementById('composerForm');
     this.composerInput = document.getElementById('composerInput');
     this.composerSendBtn = document.getElementById('composerSendBtn');
@@ -439,15 +440,19 @@ class EchoBaseApp {
     const config = LANGUAGE_CONFIGS[langKey] || LANGUAGE_CONFIGS.hi;
     this.heroSubtitle.textContent = config.subtitle;
     this.composerInput.placeholder = config.placeholder;
-    this.voiceStatusReadout.textContent = config.statusIdle;
+    this.setState(this.state);
 
-    // Render Pills
+    // Render suggestions
     this.promptPillsShelf.innerHTML = '';
     config.pills.forEach((p) => {
       const btn = document.createElement('button');
       btn.className = 'prompt-pill';
-      btn.textContent = p.label;
-      btn.dataset.query = p.query;
+      const label = document.createElement('span');
+      label.textContent = p.label;
+      const arrow = document.createElement('span');
+      arrow.className = 'prompt-arrow';
+      arrow.setAttribute('aria-hidden', 'true');
+      btn.append(label, arrow);
       btn.addEventListener('click', () => {
         this.composerInput.value = p.query;
         this.handleTextSubmit();
@@ -478,15 +483,24 @@ class EchoBaseApp {
   async toggleRecording() {
     if (this.state === 'LISTENING') {
       this.stopRecording();
-    } else {
+    } else if (this.state === 'READY') {
       await this.startRecording();
     }
   }
 
   async startRecording() {
-    const currentLang = this.langSelect.value;
-    const config = LANGUAGE_CONFIGS[currentLang] || LANGUAGE_CONFIGS.en;
+    this.recordingLanguage = this.langSelect.value;
+    const config = LANGUAGE_CONFIGS[this.recordingLanguage] || LANGUAGE_CONFIGS.en;
     this.liveTranscript = '';
+    this.setState('REQUESTING');
+
+    let stream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    } catch {
+      this.showVoiceError('Microphone unavailable. You can type your question instead.');
+      return;
+    }
 
     // Initialize Web Speech Recognition in browser for real-time live sync
     if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
@@ -503,10 +517,7 @@ class EchoBaseApp {
             text += event.results[i][0].transcript;
           }
           this.liveTranscript = text.trim();
-          if (this.liveTranscript) {
-            this.composerInput.value = this.liveTranscript;
-            this.voiceStatusReadout.textContent = `"${this.liveTranscript}"`;
-          }
+          if (this.liveTranscript) this.composerInput.value = this.liveTranscript;
         };
         this.recognizer.onerror = (e) => {
           console.warn('Speech recognition notice:', e);
@@ -518,7 +529,6 @@ class EchoBaseApp {
     }
 
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       this.audioContext = new (window.AudioContext || window.webkitAudioContext)();
       this.analyser = this.audioContext.createAnalyser();
       this.analyser.fftSize = 256;
@@ -543,26 +553,21 @@ class EchoBaseApp {
       this.mediaRecorder.onstop = () => {
         if (!this.liveTranscript && this.audioChunks.length > 0) {
           this.processAudioBlob();
-        } else {
+        } else if (this.liveTranscript) {
           this.setState('READY');
-          if (this.composerInput) {
-            this.composerInput.focus();
-          }
+          this.composerInput.focus();
+        } else {
+          this.showVoiceError('No speech detected. Try again or type your question.');
         }
       };
       this.mediaRecorder.start();
 
       this.setState('LISTENING');
-      this.voiceStatusReadout.textContent = config.statusListening;
       this.drawActiveWaveform();
     } catch (err) {
-      console.warn('Microphone unavailable:', err);
-      if (this.liveTranscript) {
-        this.composerInput.value = this.liveTranscript;
-        this.setState('READY');
-      } else {
-        this.simulateVoiceQuery();
-      }
+      for (const track of stream.getTracks()) track.stop();
+      this.releaseAudio();
+      this.showVoiceError('Recording is unavailable in this browser. You can type instead.');
     }
   }
 
@@ -613,32 +618,30 @@ class EchoBaseApp {
     this.animationFrameId = requestAnimationFrame(render);
   }
 
-  stopRecording() {
+  releaseAudio() {
     if (this.recognizer) {
-      try { this.recognizer.stop(); } catch (e) {}
+      this.recognizer.onresult = null;
+      try { this.recognizer.stop(); } catch {}
+      this.recognizer = null;
     }
     if (this.audioContext && this.audioContext.state !== 'closed') {
-      try { this.audioContext.close(); } catch (e) {}
-      this.audioContext = null;
+      this.audioContext.close().catch(() => {});
     }
-    if (this.mediaRecorder && this.state === 'LISTENING') {
-      this.mediaRecorder.stop();
-      this.mediaRecorder.stream.getTracks().forEach((t) => t.stop());
-      if (this.animationFrameId) cancelAnimationFrame(this.animationFrameId);
-      this.drawIdleWaveform();
-      if (this.liveTranscript) {
-        this.composerInput.value = this.liveTranscript;
-        this.composerInput.focus();
-        this.setState('READY');
-      } else {
-        this.setState('PROCESSING');
-      }
-    }
+    this.audioContext = null;
+    cancelAnimationFrame(this.animationFrameId);
+    this.drawIdleWaveform();
+  }
+
+  stopRecording() {
+    if (this.mediaRecorder?.state !== 'recording') return;
+    this.setState('PROCESSING');
+    this.mediaRecorder.stop();
+    for (const track of this.mediaRecorder.stream.getTracks()) track.stop();
+    this.releaseAudio();
   }
 
   async processAudioBlob() {
-    const langKey = this.langSelect.value;
-    const config = LANGUAGE_CONFIGS[langKey] || LANGUAGE_CONFIGS.en;
+    const config = LANGUAGE_CONFIGS[this.recordingLanguage] || LANGUAGE_CONFIGS.en;
     const recordedMime = (this.mediaRecorder && this.mediaRecorder.mimeType) ? this.mediaRecorder.mimeType : 'audio/webm';
     const blob = new Blob(this.audioChunks, { type: recordedMime });
     const filename = recordedMime.includes('webm') ? 'query.webm' : (recordedMime.includes('ogg') ? 'query.ogg' : 'query.wav');
@@ -647,51 +650,36 @@ class EchoBaseApp {
     formData.append('audio', blob, filename);
     formData.append('language_code', config.code);
 
-    this.voiceStatusReadout.textContent = 'Transcribing speech...';
-
     try {
       const response = await fetch('/api/v1/voice/transcribe', {
         method: 'POST',
         body: formData,
       });
 
-      if (response.ok) {
-        const data = await response.json();
-        if (data.transcript && !data.transcript.includes('No speech detected') && !data.transcript.includes('గుర్తించబడలేదు')) {
-          this.composerInput.value = data.transcript;
-          this.liveTranscript = data.transcript;
-          this.composerInput.focus();
-        }
+      if (!response.ok) throw new Error('Transcription request failed');
+      const { transcript } = await response.json();
+      if (!transcript || transcript.includes('No speech detected') || transcript.includes('గుర్తించబడలేదు')) {
+        this.showVoiceError('No speech detected. Try again or type your question.');
+        return;
       }
-    } catch (err) {
-      console.warn('Backend STT transcription note:', err);
-    } finally {
+      this.composerInput.value = transcript;
       this.setState('READY');
-    }
-  }
-
-  async simulateVoiceQuery() {
-    const langKey = this.langSelect.value;
-    const config = LANGUAGE_CONFIGS[langKey] || LANGUAGE_CONFIGS.en;
-    const sampleQuery = (config.pills && config.pills[0] ? config.pills[0].query : 'What is the capital of India?');
-    if (this.composerInput) {
-      this.composerInput.value = sampleQuery;
       this.composerInput.focus();
+    } catch {
+      this.showVoiceError('Transcription unavailable. Try again or type your question.');
     }
-    this.voiceStatusReadout.textContent = `"${sampleQuery}"`;
-    this.setState('READY');
   }
 
   async handleTextSubmit() {
     if (this.composerSendBtn.disabled) return;
-    if (this.state === 'LISTENING') {
-      this.stopRecording();
-    }
+    if (this.state === 'LISTENING') this.stopRecording();
+    if (this.state !== 'READY') return;
 
     const query = this.composerInput.value.trim();
     if (!query) return;
 
     this.composerSendBtn.disabled = true;
+    this.composerStatus.textContent = '';
     this.composerInput.value = '';
     this.showConversationStage();
     const loadingCard = this.appendLoadingCard('Thinking...');
@@ -742,10 +730,10 @@ class EchoBaseApp {
       <div class="message-header">
         <span class="sender-tag">EchoBase</span>
       </div>
-      <p class="message-text" style="color: var(--text-muted);">${initialText}</p>
+      <p class="message-text pending-answer"><span aria-hidden="true"></span>${initialText}</p>
     `;
     this.messagesContainer.appendChild(card);
-    card.scrollIntoView({ behavior: 'smooth' });
+    card.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
     return card;
   }
 
@@ -837,6 +825,7 @@ class EchoBaseApp {
       ` : '')}
 
       <div class="message-action-bar">
+        ${hasSources ? '<button class="source-toggle-btn" type="button" data-toggle="sources" aria-expanded="false">View sources</button>' : ''}
         <button class="action-icon-btn copy-btn" title="Copy answer" aria-label="Copy">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
@@ -868,11 +857,6 @@ class EchoBaseApp {
             </svg>
           </button>
           <div class="action-dropdown hidden">
-            ${hasSources ? `
-            <button class="dropdown-item-btn view-sources-item" data-toggle="sources">
-              <span>📄</span> <span>View Sources (${escapeHtml(domainSummary)})</span>
-            </button>
-            ` : ''}
             <button class="dropdown-item-btn view-diagnostics-item">
               <span>⚙️</span> <span>Developer Diagnostics</span>
             </button>
@@ -958,13 +942,15 @@ class EchoBaseApp {
     const sourcesCloseBtn = card.querySelector('.sources-drawer-close-btn');
     if (sourcesToggleBtn && sourcesDrawer) {
       sourcesToggleBtn.addEventListener('click', () => {
-        sourcesDrawer.classList.toggle('hidden');
-        if (actionDropdown) actionDropdown.classList.add('hidden');
+        const isOpen = !sourcesDrawer.classList.toggle('hidden');
+        sourcesToggleBtn.setAttribute('aria-expanded', String(isOpen));
       });
     }
     if (sourcesCloseBtn && sourcesDrawer) {
       sourcesCloseBtn.addEventListener('click', () => {
         sourcesDrawer.classList.add('hidden');
+        sourcesToggleBtn?.setAttribute('aria-expanded', 'false');
+        sourcesToggleBtn?.focus();
       });
     }
 
@@ -1071,7 +1057,7 @@ class EchoBaseApp {
     this.updateActiveTopicsFromResponse(userQuery, ragData);
     this.fetchAndRenderSidebarSessions();
 
-    card.scrollIntoView({ behavior: 'smooth' });
+    card.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
   }
 
   updateActiveTopicsFromResponse(userQuery, ragData) {
@@ -1241,7 +1227,7 @@ class EchoBaseApp {
       this.fetchAndRenderSidebarSessions();
 
       const lastCard = this.messagesContainer.lastElementChild;
-      if (lastCard) lastCard.scrollIntoView({ behavior: 'smooth' });
+      if (lastCard) lastCard.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
     } catch (e) {
       console.error('Error loading session history:', e);
     }
@@ -1276,32 +1262,44 @@ class EchoBaseApp {
   }
 
   replaceLoadingWithError(card, errorMsg) {
+    card.classList.add('failed');
     card.innerHTML = `
       <div class="message-header">
-        <span class="sender-tag" style="color: #ef4444;">Error</span>
+        <span class="sender-tag">Error</span>
       </div>
       <p class="message-text" style="color: #fca5a5;">I couldn't retrieve an answer right now (${escapeHtml(errorMsg)}). Please try again.</p>
     `;
   }
 
+  showVoiceError(message) {
+    this.setState('READY');
+    this.composerStatus.textContent = message;
+    this.composerInput.focus();
+  }
+
   setState(newState) {
-
     this.state = newState;
-    const config = LANGUAGE_CONFIGS[this.langSelect.value] || LANGUAGE_CONFIGS.hi;
-
-    if (newState === 'LISTENING') {
-      this.centralOrb.classList.add('recording');
-      this.composerMicBtn.classList.add('recording');
-      this.voiceStatusReadout.textContent = config.statusListening;
-    } else if (newState === 'PROCESSING') {
-      this.centralOrb.classList.remove('recording');
-      this.composerMicBtn.classList.remove('recording');
-      this.voiceStatusReadout.textContent = config.statusThinking;
-    } else {
-      this.centralOrb.classList.remove('recording');
-      this.composerMicBtn.classList.remove('recording');
-      this.voiceStatusReadout.textContent = config.statusIdle;
+    const config = LANGUAGE_CONFIGS[this.langSelect.value] || LANGUAGE_CONFIGS.en;
+    const recording = newState === 'LISTENING';
+    const busy = newState === 'REQUESTING' || newState === 'PROCESSING';
+    for (const control of [this.centralOrb, this.composerMicBtn]) {
+      control.classList.toggle('recording', recording);
+      control.setAttribute('aria-pressed', String(recording));
+      control.setAttribute('aria-label', recording ? 'Stop voice recording' : 'Start voice recording');
+      control.disabled = busy;
     }
+    this.langSelect.disabled = newState !== 'READY';
+
+    const status = {
+      READY: config.statusIdle,
+      REQUESTING: 'Waiting for microphone permission…',
+      LISTENING: config.statusListening,
+      PROCESSING: 'Transcribing speech…',
+    }[newState];
+    this.voiceStatusReadout.textContent = status;
+    this.composerStatus.textContent = this.heroStage.classList.contains('hidden') && newState !== 'READY'
+      ? status
+      : '';
   }
 
   // ==========================================================================

@@ -14,7 +14,7 @@
     <aside class="app-sidebar" id="appSidebar">
       <div class="sidebar-header">
         <div class="brand-badge">
-          <span class="brand-symbol" aria-hidden="true">◈</span>
+          <span class="brand-symbol" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
           <span class="brand-text">EchoBase</span>
         </div>
         <button class="icon-btn close-sidebar-btn" id="closeSidebarBtn" title="Close Sidebar" aria-label="Close Sidebar">✕</button>
@@ -28,18 +28,13 @@
       <div class="sidebar-section">
         <span class="section-label">Recent Conversations</span>
         <div class="recent-list" id="recentList">
-          <div class="recent-item active" data-chat-id="default">
-            <span class="item-icon">💬</span>
-            <span class="item-title">Current Knowledge Session</span>
-          </div>
         </div>
       </div>
 
       <div class="sidebar-footer">
-        <div class="dataset-tag">
-          <span class="status-dot"></span>
-          <span>AI4Bharat / MSMARCO-XI</span>
-        </div>
+        <a class="dataset-tag" href="https://huggingface.co/datasets/ai4bharat/MSMARCO-XI" target="_blank" rel="noopener noreferrer">
+          <span>MS MARCO-xI corpus</span><span class="prompt-arrow" aria-hidden="true"></span>
+        </a>
       </div>
     </aside>
 
@@ -49,10 +44,10 @@
       <header class="top-nav">
         <div class="nav-left">
           <button class="icon-btn sidebar-toggle-btn" id="sidebarToggleBtn" title="Toggle sidebar" aria-label="Toggle sidebar" aria-controls="appSidebar" aria-expanded="true">
-            <span>☰</span>
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg>
           </button>
           <div class="header-branding">
-            <span class="brand-name">Knowledge workspace</span>
+            <span class="brand-name">Voice workspace</span>
           </div>
         </div>
 
@@ -86,40 +81,31 @@
         <!-- 1. Hero Empty State (Voice First) -->
         <section class="hero-voice-stage" id="heroVoiceStage">
           <div class="hero-center-box">
-            <h1 class="hero-title">Speak to your <em>knowledge.</em></h1>
-            <p class="hero-subtitle" id="heroSubtitle">Ask any question across Indian heritage, science, and history.</p>
-
-            <!-- Central Voice Orb Interaction -->
+            <div class="hero-copy">
+              <h1 class="hero-title">Speak to your <em>knowledge.</em></h1>
+              <p class="hero-subtitle" id="heroSubtitle">Ask by voice or text in 15 languages and see the sources behind each answer.</p>
+            </div>
             <div class="central-voice-orb-container">
-              <button class="central-voice-orb" id="centralVoiceOrb" aria-label="Start Voice Recording">
-                <div class="orb-pulse-rings">
-                  <div class="pulse-ring ring-1"></div>
-                  <div class="pulse-ring ring-2"></div>
-                  <div class="pulse-ring ring-3"></div>
-                </div>
-                <div class="orb-core">
-                  <svg class="mic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path>
-                    <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
-                    <line x1="12" y1="19" x2="12" y2="23"></line>
-                    <line x1="8" y1="23" x2="16" y2="23"></line>
-                  </svg>
-                </div>
-              </button>
-              
-              <!-- Voice Status -->
-              <div class="voice-status-readout" id="voiceStatusReadout" role="status">Tap to speak</div>
-
-              <!-- Audio Waveform Visualizer -->
+              <div class="voice-instrument">
+                <div class="voice-orbits" aria-hidden="true"></div>
+                <button class="central-voice-orb" id="centralVoiceOrb" type="button" aria-label="Start voice recording" aria-pressed="false">
+                  <span class="orb-core">
+                    <svg class="mic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                      <rect x="9" y="2" width="6" height="12" rx="3"/>
+                      <path d="M5 10v1a7 7 0 0 0 14 0v-1M12 18v4m-4 0h8"/>
+                    </svg>
+                  </span>
+                </button>
+              </div>
+              <div class="voice-status-readout" id="voiceStatusReadout">Tap to speak</div>
               <div class="canvas-wrapper">
-                <canvas id="waveformCanvas" width="220" height="32" aria-hidden="true"></canvas>
+                <canvas id="waveformCanvas" width="180" height="24" aria-hidden="true"></canvas>
               </div>
             </div>
-
-            <!-- Suggestion Prompt Pills -->
-            <div class="prompt-pills-shelf" id="promptPillsShelf">
-              <!-- Dynamically populated by JS based on selected language -->
-            </div>
+          </div>
+          <div class="suggestion-section">
+            <h2>Try a question</h2>
+            <div class="prompt-pills-shelf" id="promptPillsShelf"></div>
           </div>
         </section>
 
@@ -127,14 +113,14 @@
         <section class="conversation-stream hidden" id="conversationStream">
           <div class="conversation-header-bar" id="conversationHeaderBar">
             <div class="active-topics-group">
-              <span class="topic-label">📌 Active Context:</span>
+              <span class="topic-label">Context</span>
               <div class="active-topics-list" id="activeTopicsList">
                 <span class="topic-tag">General Knowledge</span>
               </div>
             </div>
             <div class="conversation-actions">
               <button class="icon-btn-sm clear-chat-btn" id="clearChatBtn" title="Clear current session turns" aria-label="Clear Chat">
-                <span>🗑️ Clear</span>
+                <span>Clear</span>
               </button>
             </div>
           </div>
@@ -146,9 +132,10 @@
 
       <!-- Persistent Floating Composer -->
       <div class="composer-dock">
+        <p class="composer-status" id="composerStatus" role="status"></p>
         <form class="composer-card" id="composerForm">
           <!-- Composer Mic Button -->
-          <button class="composer-mic-btn" type="button" id="composerMicBtn" title="Voice Input" aria-label="Voice Input">
+          <button class="composer-mic-btn" type="button" id="composerMicBtn" title="Voice input" aria-label="Start voice recording" aria-pressed="false">
             <svg class="mic-svg-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path>
               <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
