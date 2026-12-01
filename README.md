@@ -1,74 +1,86 @@
----
-title: EchoBase Voice RAG
-emoji: 🎙️
-colorFrom: indigo
-colorTo: blue
-sdk: docker
-app_port: 7860
-pinned: false
-license: mit
----
-
 # EchoBase
 
-Ask a question by voice or text and see the passages behind the answer. EchoBase is a multilingual retrieval-augmented generation (RAG) workspace focused on Indic languages, with editable transcripts, conversation history, and source citations.
+**Ask in your language. See what supports the answer.**
 
-[Quickstart](#quickstart) · [How it works](#how-it-works) · [Development](#development) · [License](LICENSE)
+EchoBase is an open-source workspace for multilingual retrieval-augmented generation (RAG). Type a question or record one, review the transcript, and explore the source passages alongside the answer. The interface offers 15 language options with a focus on Indic languages.
 
-![EchoBase workspace with language selection, voice input, and sample questions](docs/workspace.png)
+[![Checks](https://github.com/Mohan99633/EchoBase/actions/workflows/checks.yml/badge.svg)](https://github.com/Mohan99633/EchoBase/actions/workflows/checks.yml) [![License: MIT](https://img.shields.io/badge/License-MIT-faa183)](LICENSE)
+
+[Quickstart](#quickstart) · [How it works](#how-it-works) · [Configuration](#configuration) · [Contributing](#contributing)
+
+![EchoBase workspace showing the microphone control, language selector, sample questions, and text composer](docs/workspace.png)
 
 ## Quickstart
 
-The offline demo uses a bundled sample corpus, mock embeddings and reranking, and a mock answer generator. It runs on CPU without model downloads or API keys.
+Try the **offline demo** first. It uses a bundled sample corpus and mock models for embeddings, reranking, and generation. It runs on CPU without API keys or model downloads.
 
-Requires Python 3.10 or later. Run from the repository root on Linux or macOS. On Windows, activate the virtual environment with `.venv\Scripts\activate`.
+Use Python 3.10 or newer. The commands below use Bash. On Windows PowerShell, activate the virtual environment with `.\.venv\Scripts\Activate.ps1` and set the variables in the start command with `$env:NAME = "value"`.
+
+**1. Clone and install**
 
 ```bash
+git clone https://github.com/Mohan99633/EchoBase.git
+cd EchoBase
 python -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
 ```
 
-Initialize the sample corpus in a fresh checkout. Use a separate data directory if you already have a populated index.
+**2. Build the sample index**
+
+Run this step in a fresh checkout. If you already have an index, set `DATA_DIR` and `INDEX_DIR` to separate paths for the demo.
 
 ```bash
 python scripts/download_dataset.py --use-sample
 python scripts/build_index.py --use-mock
-python scripts/verify_index.py
 ```
 
-Start the demo:
+**3. Start the app**
 
 ```bash
 ENVIRONMENT=test MODE=LOCAL_FULL DEVICE=cpu LLM_PROVIDER=mock SEARCH_WEB_ENABLED=false \
   python -m uvicorn app.api.main:app --host 127.0.0.1 --port 8000
 ```
 
-Open [the workspace](http://localhost:8000) and try **What is the capital of India?** Select a language to see sample questions in that language. [Interactive API docs](http://localhost:8000/docs) are available on the same server.
+Open the [local workspace](http://localhost:8000), select English, and ask **What is the capital of India?** Open **View sources** under the answer to inspect the evidence. The [interactive API docs](http://localhost:8000/docs) run on the same server.
 
 ## How it works
 
-1. The browser sends a typed question or a reviewed transcript to FastAPI.
-2. Qdrant vector search and BM25 lexical search retrieve passages in parallel. The pipeline fuses and reranks the candidates and assesses evidence quality.
-3. The standard query endpoint builds an answer from the selected evidence, checks grounding, and returns source passages and timings. If the evidence is insufficient, it can try configured web search or return a no-result response.
+1. **Input.** The browser sends a typed question or a reviewed voice transcript to FastAPI.
+2. **Retrieval.** Qdrant vector search and BM25 lexical search find candidate passages in parallel. EchoBase combines and reranks the results before checking whether the evidence is sufficient.
+3. **Answer.** The query endpoint generates a response from the selected passages and returns grounding information, source passages, and timings. When evidence is insufficient, the pipeline can try configured web search or return a no-result response.
 
-The UI provides 15 language options, including Hindi, Bengali, Tamil, Telugu, Marathi, and English. The offline demo is best suited to the topics covered by its sample data. See [the architecture](ARCHITECTURE.md) for the component design.
+Read the [architecture guide](ARCHITECTURE.md) for the request flow and component boundaries.
 
-### Optional integrations
+<details>
+<summary>Query the REST API</summary>
 
-| Integration | Configuration |
+```bash
+curl -fsS http://localhost:8000/api/v1/rag/query \
+  -H 'Content-Type: application/json' \
+  -d '{"query":"What is the capital of India?","language":"en","top_k":3}'
+```
+
+</details>
+
+## Configuration
+
+The demo works with the settings in the quickstart. Use [the environment variable reference](.env.example) when connecting other providers.
+
+| I want to… | Configuration |
 | --- | --- |
-| Sarvam speech-to-text | Set `SARVAM_API_KEY` for server-side transcription. |
-| Gemini generation | Set `LLM_PROVIDER=gemini`, `GEMINI_API_KEY`, and an available `GEMINI_MODEL`. |
-| Local GGUF generation | Follow the [local model guide](docs/LLM_SETUP.md) and set `LLM_PROVIDER=local_llama_cpp`. |
-| Web retrieval | Enable `SEARCH_WEB_ENABLED` and configure `SEARXNG_URL` for a SearXNG instance. |
-| Real embeddings and reranking | Use development or production settings and build a separate index with the configured embedding model. |
+| Transcribe audio with Sarvam | Set `SARVAM_API_KEY`. Browser recording requires microphone permission and a secure context such as localhost or HTTPS. |
+| Generate answers with Gemini | Set `LLM_PROVIDER=gemini`, `GEMINI_API_KEY`, and an available `GEMINI_MODEL`. |
+| Run generation locally with GGUF | Follow the [local model setup](docs/LLM_SETUP.md) and set `LLM_PROVIDER=local_llama_cpp`. |
+| Use real embeddings and reranking | Use development or production settings and build a separate index with the configured embedding model. |
+| Enable web retrieval | Set `SEARCH_WEB_ENABLED=true` and point `SEARXNG_URL` to your SearXNG instance. |
+| Deploy to a Hugging Face Space | Follow the [Docker Space instructions](docs/HUGGING_FACE_SPACE.md). |
 
-Use [.env.example](.env.example) as a settings reference. Browser microphone access requires permission and a secure context such as localhost or HTTPS.
+## Contributing
 
-## Development
+Bug reports, language fixtures, retrieval improvements, and documentation updates are welcome. Open a [GitHub issue](https://github.com/Mohan99633/EchoBase/issues) for a bug or feature discussion, or follow the [contributor guide](CONTRIBUTING.md) to submit a pull request.
 
-Stop the demo before running the suite against the same embedded Qdrant index.
+After building the sample index, stop the demo if it is using the same embedded Qdrant index. Then run the offline test suite:
 
 ```bash
 ENVIRONMENT=test MODE=LOCAL_FULL DEVICE=cpu LLM_PROVIDER=mock SEARCH_WEB_ENABLED=false HF_HUB_OFFLINE=1 \
@@ -76,24 +88,8 @@ ENVIRONMENT=test MODE=LOCAL_FULL DEVICE=cpu LLM_PROVIDER=mock SEARCH_WEB_ENABLED
 node --check static/app.js
 ```
 
-| Path | What belongs there |
-| --- | --- |
-| [`app/`](app/) | FastAPI, retrieval, indexing, voice, generation, and guardrails |
-| [`static/`](static/) | Browser UI, styles, and audio controls |
-| [`scripts/`](scripts/) | Corpus ingestion, index preparation, and model utilities |
-| [`tests/`](tests/) | Unit and integration tests |
-| [`benchmarks/`](benchmarks/) | Benchmark runner and query fixtures |
-| [`docs/`](docs/) | Architecture, model setup, and benchmark references |
+Find the API and retrieval pipeline in [`app/`](app/), the browser interface in [`static/`](static/), the corpus tools in [`scripts/`](scripts/), and latency fixtures and runners in [`benchmarks/`](benchmarks/).
 
-### Performance
+## License
 
-Run the sample benchmark in a disposable checkout or against a disposable index because the harness indexes sample passages as it prepares the run.
-
-```bash
-MODE=LOCAL_FULL SEARCH_WEB_ENABLED=false \
-  python benchmarks/benchmark_rag.py --iterations 100 --output-dir scratch/benchmark
-```
-
-The benchmark reports latency percentiles and the share of queries completed within the 200 ms target. Its mock timings cover the local pipeline. Real-model generation, live speech transcription, and web retrieval need separate measurements.
-
-See [CONTRIBUTING.md](CONTRIBUTING.md) for contribution guidelines and [LICENSE](LICENSE) for the MIT license.
+EchoBase is released under the [MIT License](LICENSE).
